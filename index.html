@@ -1,0 +1,2355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jeopardy!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Libre+Baskerville:wght@700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase Realtime Database (Compat v10 for zero-build GitHub Pages hosting) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --j-blue: #060ce9;
+      --j-blue-dark: #03078a;
+      --j-navy: #020438;
+      --j-black: #050714;
+      --j-gold: #ffcc00;
+      --j-gold-bright: #ffe14d;
+      --j-white: #ffffff;
+      --j-green: #16a34a;
+      --j-red: #dc2626;
+      --j-slate: #111827;
+      --j-panel: #0f172a;
+      --j-border: #1e293b;
+      --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+      --font-clue: 'Libre Baskerville', Georgia, 'Times New Roman', serif;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      background: var(--j-black);
+      color: var(--j-white);
+      font-family: var(--font-ui);
+      overflow: hidden;
+    }
+
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    /* ================= LAUNCH HUB ================= */
+    #view-hub {
+      height: 100%;
+      width: 100%;
+      overflow-y: auto;
+      background: radial-gradient(circle at top, #121c9c 0%, #050842 52%, #020314 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .hub-card {
+      width: 100%;
+      max-width: 780px;
+      background: rgba(6, 12, 54, 0.92);
+      border: 2px solid rgba(255, 204, 0, 0.45);
+      border-radius: 18px;
+      padding: 28px 30px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .hub-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.8rem, 7vw, 4.4rem);
+      color: var(--j-gold);
+      text-align: center;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-shadow: 0 5px 0 #000, 0 0 28px rgba(255, 204, 0, 0.35);
+      line-height: 1.05;
+      margin-bottom: 18px;
+    }
+    .sync-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      font-size: 0.86rem;
+      flex-wrap: wrap;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 7px;
+      background: #f59e0b;
+    }
+    .status-dot.cloud { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .hub-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 640px) {
+      .hub-grid { grid-template-columns: 1fr; }
+      .hub-card { padding: 20px 16px; }
+    }
+    .field-box {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .field-label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+    .room-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .room-input {
+      flex: 1;
+      background: #020617;
+      border: 2px solid var(--j-gold);
+      color: var(--j-gold);
+      font-family: var(--font-display);
+      font-size: 1.65rem;
+      letter-spacing: 6px;
+      text-align: center;
+      text-transform: uppercase;
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-width: 0;
+    }
+    .select-input {
+      width: 100%;
+      background: #020617;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+    .pill-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill-btn {
+      flex: 1;
+      min-width: 72px;
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.06);
+      color: #e2e8f0;
+      font-weight: 700;
+      font-size: 0.84rem;
+      transition: all 0.15s;
+    }
+    .pill-btn.active {
+      background: var(--j-gold);
+      color: #020617;
+      border-color: var(--j-gold);
+    }
+    .launch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 560px) { .launch-grid { grid-template-columns: 1fr; } }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-weight: 700;
+      font-size: 0.94rem;
+      transition: transform 0.1s, filter 0.15s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:hover { filter: brightness(1.08); }
+    .btn-gold { background: var(--j-gold); color: #020617; }
+    .btn-blue { background: #1d4ed8; color: #fff; }
+    .btn-emerald { background: #15803d; color: #fff; }
+    .btn-purple { background: #6d28d9; color: #fff; }
+    .btn-dark { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
+    .btn-red { background: #b91c1c; color: #fff; }
+    .btn-sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 8px; }
+    .hub-footer {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.12);
+    }
+
+    /* ================= SPLIT TEST CONTAINER ================= */
+    #view-split {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      background: #000;
+    }
+    .split-board-pane {
+      flex: 1 1 68%;
+      min-width: 0;
+      height: 100%;
+      border-right: 3px solid #1e293b;
+      position: relative;
+    }
+    .split-host-pane {
+      flex: 0 0 380px;
+      max-width: 40%;
+      height: 100%;
+      position: relative;
+      background: var(--j-panel);
+    }
+    @media (max-width: 960px) {
+      #view-split { flex-direction: column; }
+      .split-board-pane { flex: 1 1 55%; border-right: none; border-bottom: 3px solid #1e293b; }
+      .split-host-pane { flex: 1 1 45%; max-width: 100%; }
+    }
+
+    /* ================= PROJECTOR BOARD ================= */
+    .board-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--j-black);
+      position: relative;
+      user-select: none;
+    }
+    .board-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      background: #020420;
+      border-bottom: 2px solid #000;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .board-brand {
+      font-family: var(--font-display);
+      font-size: clamp(1.2rem, 2.5vw, 1.9rem);
+      color: var(--j-gold);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .board-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .room-badge {
+      background: rgba(255,204,0,0.14);
+      border: 1px solid rgba(255,204,0,0.5);
+      color: var(--j-gold);
+      font-weight: 800;
+      font-size: 0.78rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      letter-spacing: 1.5px;
+    }
+    .board-grid-wrap {
+      flex: 1;
+      min-height: 0;
+      padding: 6px;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+    }
+    .jeopardy-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 6px;
+      background: #000;
+    }
+    .cat-cell {
+      background: linear-gradient(180deg, #0a12ff 0%, #0509b8 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 8px;
+      font-family: var(--font-display);
+      font-size: clamp(0.85rem, 1.65vw, 1.5rem);
+      letter-spacing: 0.8px;
+      line-height: 1.12;
+      text-transform: uppercase;
+      color: #fff;
+      text-shadow: 2px 2px 3px rgba(0,0,0,0.95);
+      border: 2px solid #000;
+      overflow: hidden;
+    }
+    .clue-cell {
+      background: linear-gradient(180deg, #0810f2 0%, #0408b0 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 3.2vw, 3.1rem);
+      color: var(--j-gold);
+      text-shadow: 3px 3px 0 rgba(0,0,0,0.92);
+      border: 2px solid #000;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .clue-cell:hover:not(.used) {
+      filter: brightness(1.18);
+      transform: scale(1.01);
+    }
+    .clue-cell.used {
+      background: #03066e;
+      color: transparent;
+      text-shadow: none;
+      cursor: default;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 8px 10px;
+      background: #020420;
+      border-top: 2px solid #000;
+      flex-shrink: 0;
+    }
+    .team-podium {
+      background: linear-gradient(180deg, #0b1354 0%, #060a30 100%);
+      border: 2px solid rgba(255,204,0,0.35);
+      border-radius: 10px;
+      padding: 6px 10px;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .team-podium.buzzed {
+      border-color: #22c55e;
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.7);
+      background: linear-gradient(180deg, #0e3a24 0%, #062114 100%);
+    }
+    .team-name-display {
+      font-size: clamp(0.75rem, 1.25vw, 1.05rem);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .team-score-display {
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 2.4vw, 2.2rem);
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .team-score-display.negative { color: #f87171; }
+
+    /* Projector Overlays (Clue, Daily Double, Final, Winner) */
+    .board-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, #0a14ff 0%, #060ce9 55%, #030680 100%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 40px;
+      text-align: center;
+      animation: fadeIn 0.22s ease-out;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+    .overlay-header {
+      position: absolute;
+      top: 18px;
+      left: 24px;
+      right: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: clamp(1.1rem, 2.2vw, 1.8rem);
+      color: var(--j-gold);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .clue-text-big {
+      font-family: var(--font-clue);
+      font-size: clamp(1.35rem, 3.2vw, 3.1rem);
+      line-height: 1.38;
+      color: #fff;
+      text-transform: uppercase;
+      text-shadow: 3px 3px 5px rgba(0,0,0,0.85);
+      max-width: 1050px;
+    }
+    .clue-image-box {
+      margin-bottom: 18px;
+      max-height: 36vh;
+      max-width: 72%;
+      border: 4px solid var(--j-gold);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      cursor: zoom-in;
+      object-fit: contain;
+      background: #fff;
+    }
+    .answer-banner {
+      margin-top: 26px;
+      padding: 14px 26px;
+      background: rgba(2, 6, 23, 0.85);
+      border: 3px solid var(--j-gold);
+      border-radius: 12px;
+      font-family: var(--font-ui);
+      font-size: clamp(1.1rem, 2.3vw, 2.1rem);
+      font-weight: 800;
+      color: var(--j-gold-bright);
+      text-shadow: 2px 2px 0 #000;
+      max-width: 900px;
+    }
+    .buzz-alert {
+      position: absolute;
+      bottom: 22px;
+      background: #16a34a;
+      color: #fff;
+      font-weight: 800;
+      font-size: clamp(1rem, 2vw, 1.6rem);
+      padding: 10px 24px;
+      border-radius: 999px;
+      border: 3px solid #fff;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .dd-splash-title {
+      font-family: var(--font-display);
+      font-size: clamp(3.2rem, 8.5vw, 7rem);
+      color: var(--j-gold);
+      letter-spacing: 5px;
+      text-shadow: 5px 5px 0 #000, 0 0 40px rgba(255,204,0,0.7);
+      line-height: 1.05;
+      margin-bottom: 16px;
+    }
+    .dd-splash-sub {
+      font-size: clamp(1.1rem, 2.4vw, 2rem);
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 2px 2px 0 #000;
+    }
+    .fj-timer-wrap {
+      width: min(680px, 85%);
+      height: 16px;
+      background: rgba(0,0,0,0.5);
+      border: 2px solid var(--j-gold);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 26px;
+    }
+    .fj-timer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #ffcc00, #ef4444);
+      transition: width 0.25s linear;
+    }
+    .fj-timer-label {
+      margin-top: 8px;
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      color: var(--j-gold);
+      letter-spacing: 2px;
+    }
+
+    /* Image Lightbox */
+    #image-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(0,0,0,0.92);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    #image-lightbox img {
+      max-width: 95vw;
+      max-height: 92vh;
+      border: 3px solid var(--j-gold);
+      border-radius: 8px;
+      background: #fff;
+    }
+
+    /* ================= HOST CONTROLLER ================= */
+    .host-shell {
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--j-panel);
+      color: #f8fafc;
+    }
+    .host-header {
+      padding: 10px 12px;
+      background: #020617;
+      border-bottom: 1px solid var(--j-border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .host-round-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 10px;
+      background: #0b1120;
+      border-bottom: 1px solid var(--j-border);
+      flex-shrink: 0;
+    }
+    .host-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      background: #020617;
+      border-bottom: 1px solid var(--j-border);
+      flex-shrink: 0;
+    }
+    .host-tab-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      padding: 10px 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 3px solid transparent;
+    }
+    .host-tab-btn.active {
+      color: var(--j-gold);
+      border-bottom-color: var(--j-gold);
+      background: rgba(255,204,0,0.06);
+    }
+    .host-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    .host-mini-grid {
+      display: grid;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .host-mini-cat {
+      background: #1e3a8a;
+      color: #fff;
+      font-size: 0.64rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 5px 3px;
+      border-radius: 4px;
+      line-height: 1.15;
+      overflow: hidden;
+      word-break: break-word;
+    }
+    .host-mini-cell {
+      background: #0c17a8;
+      color: var(--j-gold);
+      border: 1px solid #1d4ed8;
+      border-radius: 5px;
+      padding: 8px 2px;
+      font-weight: 800;
+      font-size: 0.82rem;
+      position: relative;
+      text-align: center;
+    }
+    .host-mini-cell.used {
+      background: #1e293b;
+      color: #475569;
+      border-color: #334155;
+      text-decoration: line-through;
+    }
+    .host-mini-cell.is-dd::after {
+      content: "DD";
+      position: absolute;
+      top: 1px;
+      right: 2px;
+      font-size: 0.54rem;
+      background: var(--j-gold);
+      color: #000;
+      padding: 0 3px;
+      border-radius: 3px;
+      font-weight: 900;
+    }
+    .cue-card {
+      background: #020617;
+      border: 2px solid #2563eb;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .cue-card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--j-gold);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .cue-card-clue {
+      font-size: 0.98rem;
+      line-height: 1.42;
+      color: #f1f5f9;
+      margin-bottom: 12px;
+    }
+    .cue-card-answer {
+      background: rgba(22, 163, 74, 0.2);
+      border: 2px solid #22c55e;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #86efac;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .cue-card-answer span {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #4ade80;
+      margin-bottom: 3px;
+    }
+    .score-control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #1e293b;
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 7px;
+    }
+    .score-control-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .score-control-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .score-control-val {
+      font-size: 0.76rem;
+      color: var(--j-gold);
+      font-weight: 700;
+    }
+    .host-section {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--j-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .host-section-title {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: 0.2s;
+      cursor: pointer;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    .switch input:checked + .slider { background: #22c55e; }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* ================= STUDENT BUZZER ================= */
+    #view-buzzer {
+      height: 100%;
+      width: 100%;
+      background: radial-gradient(circle at top, #0c147a 0%, #020617 85%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .buzzer-card {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid rgba(255,204,0,0.4);
+      border-radius: 18px;
+      padding: 24px 20px;
+    }
+    .big-buzz-btn {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      border: 8px solid #fff;
+      background: radial-gradient(circle at 35% 30%, #ef4444 0%, #b91c1c 65%, #7f1d1d 100%);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: 2.3rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      box-shadow: 0 12px 30px rgba(220, 38, 38, 0.5), inset 0 4px 10px rgba(255,255,255,0.3);
+      margin: 22px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.08s;
+    }
+    .big-buzz-btn:active:not(:disabled) { transform: scale(0.94); }
+    .big-buzz-btn:disabled {
+      background: #334155;
+      border-color: #64748b;
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .big-buzz-btn.won {
+      background: radial-gradient(circle at 35% 30%, #22c55e 0%, #15803d 70%);
+      box-shadow: 0 0 36px rgba(34,197,94,0.8);
+    }
+
+    /* ================= MODALS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 800;
+      background: rgba(2, 6, 23, 0.86);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      background: #0f172a;
+      border: 2px solid var(--j-gold);
+      border-radius: 14px;
+      padding: 22px;
+      color: #f8fafc;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      color: var(--j-gold);
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .text-input {
+      width: 100%;
+      background: #020617;
+      border: 1px solid #334155;
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
+    }
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 1px solid var(--j-gold);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      z-index: 999;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= LAUNCH HUB ================= -->
+  <div id="view-hub">
+    <div class="hub-card">
+      <div class="hub-title">Jeopardy!</div>
+
+      <div class="sync-banner">
+        <div>
+          <span id="hub-sync-dot" class="status-dot"></span>
+          <strong id="hub-sync-text">Local Offline Mode</strong>
+        </div>
+        <button class="btn btn-dark btn-sm" onclick="openFirebaseModal()">Cloud Sync Setup</button>
+      </div>
+
+      <div class="hub-grid">
+        <div class="field-box">
+          <label class="field-label" for="hub-room-input">4-Letter Room Code (Editable)</label>
+          <div class="room-row">
+            <input id="hub-room-input" class="room-input" maxlength="4" value="ATOM" autocomplete="off" />
+            <button class="btn btn-dark btn-sm" onclick="rollRoomCode()" title="Generate new room code">New</button>
+          </div>
+        </div>
+
+        <div class="field-box">
+          <label class="field-label" for="hub-game-select">Saved Game</label>
+          <select id="hub-game-select" class="select-input" onchange="onHubGameChange(this.value)"></select>
+        </div>
+      </div>
+
+      <div class="field-box">
+        <span class="field-label">Board Grid Size</span>
+        <div class="pill-row" id="hub-grid-pills">
+          <button class="pill-btn active" data-grid="6x5" onclick="setGridSize('6x5')">6x5 (Full)</button>
+          <button class="pill-btn" data-grid="5x4" onclick="setGridSize('5x4')">5x4 (20)</button>
+          <button class="pill-btn" data-grid="4x4" onclick="setGridSize('4x4')">4x4 (16)</button>
+          <button class="pill-btn" data-grid="4x3" onclick="setGridSize('4x3')">4x3 (12)</button>
+        </div>
+      </div>
+
+      <div class="launch-grid">
+        <button class="btn btn-gold" onclick="launchMode('split')">Split Test Mode (Board + Phone)</button>
+        <button class="btn btn-blue" onclick="launchMode('board')">Projector Board</button>
+        <button class="btn btn-emerald" onclick="promptHostLaunch()">Phone Host Controller</button>
+        <button class="btn btn-purple" onclick="launchMode('buzzer')">Student Buzzer</button>
+      </div>
+
+      <div class="hub-footer">
+        <button class="btn btn-dark btn-sm" onclick="triggerCsvUpload()">Upload Custom CSV</button>
+        <button class="btn btn-dark btn-sm" onclick="downloadBlankTemplate()">Download Blank CSV Template</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= SINGLE BOARD VIEW ================= -->
+  <div id="view-board" class="hidden" style="height:100%;width:100%;"></div>
+
+  <!-- ================= SINGLE HOST VIEW ================= -->
+  <div id="view-host" class="hidden" style="height:100%;width:100%;"></div>
+
+  <!-- ================= SPLIT TEST VIEW ================= -->
+  <div id="view-split" class="hidden">
+    <div id="split-board-mount" class="split-board-pane"></div>
+    <div id="split-host-mount" class="split-host-pane"></div>
+  </div>
+
+  <!-- ================= STUDENT BUZZER VIEW ================= -->
+  <div id="view-buzzer" class="hidden">
+    <div class="buzzer-card">
+      <div style="font-family:var(--font-display);font-size:2.1rem;color:var(--j-gold);letter-spacing:2px;">JEOPARDY!</div>
+      <div style="font-size:0.84rem;color:#94a3b8;margin-top:2px;">Room <strong id="buzzer-room-label" style="color:var(--j-gold);"></strong></div>
+
+      <div style="margin-top:16px;text-align:left;">
+        <label class="field-label" for="buzzer-team-select">Select Your Team</label>
+        <select id="buzzer-team-select" class="select-input"></select>
+      </div>
+
+      <button id="big-buzz-btn" class="big-buzz-btn" onclick="pressBuzzer()" disabled>LOCKED</button>
+      <div id="buzzer-status-text" style="font-size:0.92rem;font-weight:700;color:#cbd5e1;min-height:24px;"></div>
+
+      <div style="margin-top:18px;">
+        <button class="btn btn-dark btn-sm" onclick="goHome()">Back to Hub</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PIN MODAL ================= -->
+  <div id="pin-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:360px;text-align:center;">
+      <div class="modal-title">Host Passcode</div>
+      <p style="font-size:0.86rem;color:#94a3b8;margin-bottom:14px;">Enter the host PIN to open the answer controller.</p>
+      <input id="pin-input" type="password" inputmode="numeric" class="text-input" style="text-align:center;font-size:1.5rem;letter-spacing:8px;margin-bottom:12px;" placeholder="****" onkeydown="if(event.key==='Enter')submitPin()" />
+      <div id="pin-error" style="color:#f87171;font-size:0.82rem;font-weight:700;min-height:18px;margin-bottom:10px;"></div>
+      <div style="display:flex;gap:8px;justify-content:center;">
+        <button class="btn btn-dark" onclick="closePinModal()">Cancel</button>
+        <button class="btn btn-gold" onclick="submitPin()">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FIREBASE MODAL ================= -->
+  <div id="firebase-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-title">Cloud Sync Setup (Firebase)</div>
+      <p style="font-size:0.84rem;color:#cbd5e1;line-height:1.45;margin-bottom:12px;">
+        Paste your Firebase Realtime Database JSON config below to sync your phone controller and projector screen over Wi-Fi with your 4-letter room code. Leave blank to stay in Local Offline Mode.
+      </p>
+      <textarea id="firebase-json-input" class="text-input" rows="7" placeholder='{"apiKey":"...","authDomain":"...","databaseURL":"https://your-project-default-rtdb.firebaseio.com","projectId":"...","appId":"..."}'></textarea>
+      <div id="firebase-modal-msg" style="font-size:0.8rem;margin-top:8px;min-height:18px;color:#86efac;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn btn-red btn-sm" onclick="clearFirebaseConfig()">Disconnect / Offline</button>
+        <button class="btn btn-dark btn-sm" onclick="closeFirebaseModal()">Close</button>
+        <button class="btn btn-gold btn-sm" onclick="saveFirebaseConfig()">Save & Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= IMAGE LIGHTBOX ================= -->
+  <div id="image-lightbox" class="hidden" onclick="this.classList.add('hidden')">
+    <img id="lightbox-img" src="" alt="Clue visual" />
+  </div>
+
+  <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" onchange="handleCsvFile(event)" />
+  <input id="mp3-file-input" type="file" accept="audio/*" class="hidden" onchange="handleMp3File(event)" />
+  <audio id="custom-theme-audio" preload="auto"></audio>
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    /* =========================================================================
+       APP CONFIGURATION
+       1. Change hostPin to any passcode you want.
+       2. Paste your Firebase Realtime Database config inside firebaseConfig
+          before pushing to GitHub so every device connects automatically.
+       3. Optional: drop a theme.mp3 file in your repo and set customThemeUrl
+          to "theme.mp3" to replace the built-in thinking music.
+       ========================================================================= */
+    const APP_CONFIG = {
+      hostPin: "1234",
+      customThemeUrl: "",
+      firebaseConfig: {
+        apiKey: "",
+        authDomain: "",
+        databaseURL: "",
+        projectId: "",
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: ""
+      }
+    };
+
+    /* ================= BUILT-IN GAMES (244 CLUES) ================= */
+    const BUILT_IN_GAMES = [{"id": "gen-sci-balanced", "title": "Balanced (General Science Mod. 1-7)", "subtitle": "61 clues | Modules 1-7 | Standard Jeopardy difficulty", "rounds": {"1": [{"name": "History of Science", "clues": [{"value": 200, "clue": "This ancient form of paper was made from a plant of the same name.", "answer": "What is papyrus?", "dd": false, "image": ""}, {"value": 400, "clue": "Isaac Newton believed this subject was closely linked to science because it helped explain the order of creation.", "answer": "What is math?", "dd": false, "image": ""}, {"value": 600, "clue": "Living in the 6th and 7th centuries BC, these ancient people are thought to be the world's first real scientists.", "answer": "Who are the ancient Greeks?", "dd": false, "image": ""}, {"value": 800, "clue": "Early Egyptian scientists treated illnesses without knowing why treatments worked because they mostly relied on this two-part method.", "answer": "What is trial and error?", "dd": false, "image": ""}, {"value": 1000, "clue": "Science began progressing again near the end of the Dark Ages when this worldview replaced the Roman worldview.", "answer": "What is the Christian worldview?", "dd": false, "image": ""}]}, {"name": "Science Basics", "clues": [{"value": 200, "clue": "The systematic study of the natural world through observation and experimentation.", "answer": "What is science?", "dd": false, "image": ""}, {"value": 400, "clue": "An educated guess that attempts to explain an observation or answer a scientific question.", "answer": "What is a hypothesis?", "dd": false, "image": ""}, {"value": 600, "clue": "A rising helium balloon disproves the claim that heavier objects always fall faster, making it this kind of example.", "answer": "What is a counter example?", "dd": false, "image": ""}, {"value": 800, "clue": "Scientists practice this record-keeping habit so they can check their work later and share data with future researchers.", "answer": "What is documenting their work?", "dd": false, "image": ""}, {"value": 1000, "clue": "This disproven idea claimed that living organisms could suddenly form from non-living substances.", "answer": "What is spontaneous generation?", "dd": true, "image": ""}]}, {"name": "The Scientific Method", "clues": [{"value": 200, "clue": "The scientific method begins when a scientist asks questions after making one of these.", "answer": "What is an observation?", "dd": false, "image": ""}, {"value": 400, "clue": "Right after forming a hypothesis, a scientist puts it to the test by running one of these.", "answer": "What is an experiment?", "dd": false, "image": ""}, {"value": 600, "clue": "Ignaz Semmelweis used the scientific method in hospitals to show that doctors were spreading these tiny unseen things.", "answer": "What are germs?", "dd": false, "image": ""}, {"value": 800, "clue": "This thoroughly tested explanation of the natural world is supported by a significant amount of evidence.", "answer": "What is a scientific theory?", "dd": false, "image": ""}, {"value": 1000, "clue": "Often expressed with math, this describes a natural phenomenon or principle backed by extensive scientific evidence.", "answer": "What is a scientific law?", "dd": false, "image": ""}]}, {"name": "Experiments & Data", "clues": [{"value": 200, "clue": "Any aspect of an experiment that changes during the course of the test.", "answer": "What is an experimental variable?", "dd": false, "image": ""}, {"value": 400, "clue": "On a circle graph, the small shaded boxes that show what each colored wedge represents make up this key.", "answer": "What is the legend?", "dd": false, "image": ""}, {"value": 600, "clue": "In a chef's spaghetti sauce taste test, the group given the original recipe for comparison is called this.", "answer": "What is the control group?", "dd": false, "image": ""}, {"value": 800, "clue": "In this type of experiment, the participants do not know which sample they received, though the experimenter does.", "answer": "What is a blind experiment?", "dd": false, "image": ""}, {"value": 1000, "clue": "Neither the participants nor the experimenters know the sample identities in this bias-reducing type of test.", "answer": "What is a double-blind experiment?", "dd": false, "image": ""}]}, {"name": "Science & Technology", "clues": [{"value": 200, "clue": "This two-word branch of science includes all scientific pursuits related to living organisms.", "answer": "What is life science?", "dd": false, "image": ""}, {"value": 400, "clue": "Tools, weapons, pottery, and other objects made by people in the past.", "answer": "What are artifacts?", "dd": false, "image": ""}, {"value": 600, "clue": "Defined as a process or machine that makes life easier, examples include a microwave oven, a paper clip, and a recipe for cement.", "answer": "What is technology?", "dd": false, "image": ""}, {"value": 800, "clue": "This type of scientist studies past human life by examining preserved relics such as an ancient brick wall.", "answer": "Who is an archaeologist?", "dd": false, "image": ""}, {"value": 1000, "clue": "An experiment performed strictly to gain knowledge, rather than to create something useful, is called this kind of science.", "answer": "What is pure science?", "dd": false, "image": ""}]}, {"name": "Studying the Past", "clues": [{"value": 200, "clue": "Scientists count these annual light and dark circles inside a tree trunk to determine its age.", "answer": "What are tree rings?", "dd": false, "image": ""}, {"value": 400, "clue": "This type of scientist studies life's history through the preserved remains of once-living organisms.", "answer": "Who is a paleontologist?", "dd": false, "image": ""}, {"value": 600, "clue": "Coins stamped with a date and a historical emperor's image give archaeologists this kind of exact age.", "answer": "What is a known age?", "dd": false, "image": ""}, {"value": 800, "clue": "This scientific process gets its name from counting a tree's growth rings to determine how old it is.", "answer": "What is dendrochronology?", "dd": false, "image": ""}, {"value": 1000, "clue": "Uncovering a real city described in an ancient document helps that document pass this kind of historical test.", "answer": "What is an external test?", "dd": false, "image": ""}]}], "2": [{"name": "Astronomy & Space", "clues": [{"value": 400, "clue": "This branch of science deals with the physical universe beyond Earth's atmosphere.", "answer": "What is astronomy?", "dd": false, "image": ""}, {"value": 800, "clue": "This invisible force of attraction exists between any two objects with mass.", "answer": "What is gravity?", "dd": false, "image": ""}, {"value": 1200, "clue": "The gaseous layer surrounding Earth or another heavenly body.", "answer": "What is an atmosphere?", "dd": false, "image": ""}, {"value": 1600, "clue": "A natural or artificial body that orbits a planet or a star.", "answer": "What is a satellite?", "dd": false, "image": ""}, {"value": 2000, "clue": "An organized system of millions or billions of stars, gas, and dust held together by gravity.", "answer": "What is a galaxy?", "dd": false, "image": ""}]}, {"name": "Light & Our Solar System", "clues": [{"value": 400, "clue": "The rubbing action of one surface, material, or object moving against another.", "answer": "What is friction?", "dd": false, "image": ""}, {"value": 800, "clue": "Whenever a comet travels close enough to the sun to form a glowing tail, the tail always points in this direction.", "answer": "What is away from the sun?", "dd": false, "image": ""}, {"value": 1200, "clue": "Moving across the sun's surface over about two weeks, these visible dark spots provide evidence that the sun rotates.", "answer": "What are sunspots?", "dd": false, "image": ""}, {"value": 1600, "clue": "Shorter in wavelength than violet, this type of light falls outside the visible rainbow and cannot be seen by the human eye.", "answer": "What is ultraviolet light?", "dd": true, "image": ""}, {"value": 2000, "clue": "During a total solar eclipse when the Moon blocks the sun's face, this glowing outer part of the sun stays visible.", "answer": "What is the corona?", "dd": false, "image": ""}]}, {"name": "Planet Earth", "clues": [{"value": 400, "clue": "The study of Earth's physical structure, history, and the rocks that make it up.", "answer": "What is geology?", "dd": false, "image": ""}, {"value": 800, "clue": "Inorganic crystalline substances found naturally inside the Earth.", "answer": "What are minerals?", "dd": false, "image": ""}, {"value": 1200, "clue": "Most of the rock sediments on Earth were laid down by this natural liquid.", "answer": "What is water?", "dd": false, "image": ""}, {"value": 1600, "clue": "Because temperature and pressure rise with depth, this innermost layer of Earth is hotter and under greater pressure than the mantle.", "answer": "What is the inner core?", "dd": false, "image": ""}, {"value": 2000, "clue": "Because scientists cannot dig to Earth's center, knowledge of Earth's interior layers comes mainly from this type of observation.", "answer": "What are indirect observations?", "dd": false, "image": ""}]}, {"name": "Rocks & Fossils", "clues": [{"value": 400, "clue": "The preserved remains of a once-living organism.", "answer": "What is a fossil?", "dd": false, "image": ""}, {"value": 800, "clue": "The wearing or grinding away of rock by wind, water, or other natural agents.", "answer": "What is erosion?", "dd": false, "image": ""}, {"value": 1200, "clue": "Rich soil contains this material made from the decayed remains of once-living creatures.", "answer": "What is humus?", "dd": false, "image": ""}, {"value": 1600, "clue": "Freezing water, wind, and growing plant roots break rock apart without changing its chemistry in this type of weathering.", "answer": "What is physical weathering?", "dd": true, "image": ""}, {"value": 2000, "clue": "This fossilization process uses extreme pressure to squeeze out liquids and gases, leaving a paper-thin film of mostly carbon.", "answer": "What is carbonization?", "dd": false, "image": ""}]}, {"name": "Weather & Air", "clues": [{"value": 400, "clue": "This branch of science is the study of weather.", "answer": "What is meteorology?", "dd": false, "image": ""}, {"value": 800, "clue": "Moisture falling from the atmosphere as rain, snow, or hail.", "answer": "What is precipitation?", "dd": false, "image": ""}, {"value": 1200, "clue": "This force is exerted onto a surface by the weight of air molecules pushing on it.", "answer": "What is air pressure?", "dd": false, "image": ""}, {"value": 1600, "clue": "Unlike daily weather, this term describes the long-term overall physical conditions of a region.", "answer": "What is climate?", "dd": false, "image": ""}, {"value": 2000, "clue": "To condense from a gas into a liquid, water vapor needs tiny specks of this floating in the air to cling to.", "answer": "What is dust (or air particles)?", "dd": false, "image": ""}]}, {"name": "Sky to Sea", "clues": [{"value": 400, "clue": "Measured from its base on the ocean floor to its summit, this mountain is taller than Mount Everest.", "answer": "What is Mauna Kea?", "dd": false, "image": ""}, {"value": 800, "clue": "While a high-pressure system brings cool, clear skies, this pressure system typically brings warm, cloudy, or stormy weather.", "answer": "What is low pressure?", "dd": false, "image": ""}, {"value": 1200, "clue": "Sitting directly above the stratosphere and just below the mesopause, this is the middle layer of Earth's atmosphere.", "answer": "What is the mesosphere?", "dd": false, "image": ""}, {"value": 1600, "clue": "Sitting right above the troposphere, this boundary separates the troposphere from the stratosphere.", "answer": "What is the tropopause?", "dd": false, "image": ""}, {"value": 2000, "clue": "This well-known climate oscillation connects severe weather in one region with calmer weather elsewhere in a repeating cycle.", "answer": "What is El Nino (or El Nino-Southern Oscillation)?", "dd": false, "image": ""}]}]}, "final": {"category": "Earth's Crust", "clue": "Earth's crust is made up of these three main types of rock.", "answer": "What are igneous, sedimentary, and metamorphic?", "image": ""}}, {"id": "gen-sci-easy", "title": "Easy (General Science Mod. 1-7)", "subtitle": "61 clues | Modules 1-7 | Lighter classroom review", "rounds": {"1": [{"name": "Early Science", "clues": [{"value": 200, "clue": "An ancient kind of paper made from a plant of the same name.", "answer": "What is papyrus?", "dd": false, "image": ""}, {"value": 400, "clue": "The study of the natural world through observation and experiments.", "answer": "What is science?", "dd": false, "image": ""}, {"value": 600, "clue": "Isaac Newton believed this school subject was closely linked to science: History, Math, Art, or Music.", "answer": "What is Math?", "dd": false, "image": ""}, {"value": 800, "clue": "These ancient people from the 6th and 7th centuries BC are thought to be the world's first real scientists.", "answer": "Who are the ancient Greeks?", "dd": false, "image": ""}, {"value": 1000, "clue": "Early Egyptian scientists knew how to treat some illnesses, mostly by using this method (trial and ____).", "answer": "What is trial and error?", "dd": false, "image": ""}]}, {"name": "Thinking Like a Scientist", "clues": [{"value": 200, "clue": "An educated guess that tries to answer a scientific question.", "answer": "What is a hypothesis?", "dd": false, "image": ""}, {"value": 400, "clue": "A rising helium balloon disproves the claim that heavier objects always fall faster. This kind of disproving example is called a counter ____.", "answer": "What is a counter example?", "dd": false, "image": ""}, {"value": 600, "clue": "True or False: Once scientists reach a conclusion, it is permanently settled and never changes.", "answer": "What is False?", "dd": false, "image": ""}, {"value": 800, "clue": "Scientists write down their notes so they can share findings and help future researchers. This habit is called ____ their work.", "answer": "What is documenting?", "dd": false, "image": ""}, {"value": 1000, "clue": "The old, disproven idea that living things can suddenly form from non-living stuff.", "answer": "What is spontaneous generation?", "dd": true, "image": ""}]}, {"name": "The Scientific Method", "clues": [{"value": 200, "clue": "The very first step of the scientific method is making an ____ and asking questions.", "answer": "What is an observation?", "dd": false, "image": ""}, {"value": 400, "clue": "After forming a hypothesis, a scientist tests it by doing one of these.", "answer": "What is an experiment?", "dd": false, "image": ""}, {"value": 600, "clue": "Science must follow this step-by-step process to keep scientists from letting personal bias take over.", "answer": "What is the scientific method?", "dd": false, "image": ""}, {"value": 800, "clue": "A well-tested explanation of nature is a scientific theory, while a rule that often uses math is a scientific ____.", "answer": "What is a scientific law?", "dd": false, "image": ""}, {"value": 1000, "clue": "Ignaz Semmelweis used the scientific method to show that doctors were spreading these tiny unseen things in hospitals.", "answer": "What are germs?", "dd": false, "image": ""}]}, {"name": "Experiments & Graphs", "clues": [{"value": 200, "clue": "In an experiment, an aspect that changes during the test is called the experimental ____.", "answer": "What is a variable?", "dd": false, "image": ""}, {"value": 400, "clue": "On a circle graph, the small color key that tells you what each wedge represents is called the ____.", "answer": "What is the legend?", "dd": false, "image": ""}, {"value": 600, "clue": "A chef tests a new spaghetti sauce against his old recipe. The group served the old recipe is called the ____ group.", "answer": "What is the control group?", "dd": false, "image": ""}, {"value": 800, "clue": "In a blind experiment, testers know which sample is which. In this type of experiment, neither the testers nor the participants know.", "answer": "What is a double-blind experiment?", "dd": false, "image": ""}, {"value": 1000, "clue": "Besides column labels and measurement units, every good data table needs this name at the very top.", "answer": "What is a title?", "dd": false, "image": ""}]}, {"name": "Branches of Science", "clues": [{"value": 200, "clue": "All scientific study that focuses on living organisms falls under this two-word branch of science.", "answer": "What is life science?", "dd": false, "image": ""}, {"value": 400, "clue": "Objects made by people in the past, such as tools, weapons, and pottery.", "answer": "What are artifacts?", "dd": false, "image": ""}, {"value": 600, "clue": "Which of these is an example of technology: a microwave oven, a grasshopper, or a cloud?", "answer": "What is a microwave oven?", "dd": false, "image": ""}, {"value": 800, "clue": "An ancient brick wall is uncovered during a dig. Would an archaeologist or a paleontologist study it?", "answer": "Who is an archaeologist?", "dd": false, "image": ""}, {"value": 1000, "clue": "Is an experiment done simply to gain knowledge called pure science or applied science?", "answer": "What is pure science?", "dd": false, "image": ""}]}, {"name": "Clues from the Past", "clues": [{"value": 200, "clue": "To find out how old a tree is, scientists count these inside its trunk.", "answer": "What are tree rings?", "dd": false, "image": ""}, {"value": 400, "clue": "If a tree's growth rings are very thick, were the growing conditions good or poor?", "answer": "What is good?", "dd": false, "image": ""}, {"value": 600, "clue": "An axe is found buried in a layer of dirt ABOVE an ancient city. Is the axe older or younger than the city?", "answer": "What is younger?", "dd": false, "image": ""}, {"value": 800, "clue": "Old coins stamped with a date and a famous emperor's face have a ____ age instead of an estimated age.", "answer": "What is a known age?", "dd": false, "image": ""}, {"value": 1000, "clue": "Checking if an old book agrees with itself is an internal test. Digging up a real city named in that book is an ____ test.", "answer": "What is an external test?", "dd": false, "image": ""}]}], "2": [{"name": "Outer Space", "clues": [{"value": 400, "clue": "The branch of science that studies space beyond Earth's atmosphere.", "answer": "What is astronomy?", "dd": false, "image": ""}, {"value": 800, "clue": "The force of attraction pulling between any two objects with mass.", "answer": "What is gravity?", "dd": false, "image": ""}, {"value": 1200, "clue": "The layer of gases surrounding Earth or another planet.", "answer": "What is the atmosphere?", "dd": false, "image": ""}, {"value": 1600, "clue": "A natural or man-made body that orbits a planet or a star.", "answer": "What is a satellite?", "dd": false, "image": ""}, {"value": 2000, "clue": "An organized system of millions or billions of stars, gas, and dust held together by gravity.", "answer": "What is a galaxy?", "dd": false, "image": ""}]}, {"name": "Light, Sun & Planets", "clues": [{"value": 400, "clue": "The action of one surface or object rubbing against another.", "answer": "What is friction?", "dd": false, "image": ""}, {"value": 800, "clue": "Which of these is NOT visible light: Red, Green, Indigo, or Ultraviolet?", "answer": "What is Ultraviolet?", "dd": false, "image": ""}, {"value": 1200, "clue": "These dark features moving across the sun's surface prove that the sun rotates.", "answer": "What are sunspots?", "dd": false, "image": ""}, {"value": 1600, "clue": "When a comet nears the sun and forms a tail, does the tail point toward the sun or away from the sun?", "answer": "What is away from the sun?", "dd": true, "image": ""}, {"value": 2000, "clue": "Which feature do rocky terrestrial planets NOT have: dense rock, slow rotation, or planetary rings?", "answer": "What are planetary rings?", "dd": false, "image": ""}]}, {"name": "Inside the Earth", "clues": [{"value": 400, "clue": "The study of Earth's structure, rocks, and history.", "answer": "What is geology?", "dd": false, "image": ""}, {"value": 800, "clue": "Natural, non-living crystals found inside the Earth.", "answer": "What are minerals?", "dd": false, "image": ""}, {"value": 1200, "clue": "Most of Earth's rock sediments were laid down by this liquid.", "answer": "What is water?", "dd": false, "image": ""}, {"value": 1600, "clue": "Which spot has higher temperature and pressure: the top of the mantle or Earth's inner core?", "answer": "What is the inner core?", "dd": false, "image": ""}, {"value": 2000, "clue": "Because we cannot dig to Earth's center, our knowledge of Earth's layers comes mostly from direct or indirect observations?", "answer": "What are indirect observations?", "dd": false, "image": ""}]}, {"name": "Rocks & Fossils", "clues": [{"value": 400, "clue": "The preserved remains of an organism that lived long ago.", "answer": "What is a fossil?", "dd": false, "image": ""}, {"value": 800, "clue": "The wearing or grinding away of rock by wind, water, or other natural forces.", "answer": "What is erosion?", "dd": false, "image": ""}, {"value": 1200, "clue": "Which one is NOT one of the three types of rock in Earth's crust: Igneous, Sedimentary, Metamorphic, or Coral?", "answer": "What is Coral?", "dd": false, "image": ""}, {"value": 1600, "clue": "Plant roots cracking rock and wind wearing rock down are examples of physical or chemical weathering?", "answer": "What is physical weathering?", "dd": true, "image": ""}, {"value": 2000, "clue": "Formed by local volcanic activity, this type of rock is found in small amounts at the very top of the Grand Canyon.", "answer": "What is igneous rock?", "dd": false, "image": ""}]}, {"name": "Weather & Climate", "clues": [{"value": 400, "clue": "The study of weather.", "answer": "What is meteorology?", "dd": false, "image": ""}, {"value": 800, "clue": "Moisture falling from the sky as rain, snow, or hail.", "answer": "What is precipitation?", "dd": false, "image": ""}, {"value": 1200, "clue": "Is the daily or weekly condition of the atmosphere called weather or climate?", "answer": "What is weather?", "dd": false, "image": ""}, {"value": 1600, "clue": "High pressure brings cool, clear skies. Does low pressure usually bring clear skies or warm, cloudy, stormy weather?", "answer": "What is warm, cloudy, and stormy weather?", "dd": false, "image": ""}, {"value": 2000, "clue": "If you heat up the air inside a closed container, will the air pressure inside increase or decrease?", "answer": "What is increase?", "dd": false, "image": ""}]}, {"name": "Sky & Ocean", "clues": [{"value": 400, "clue": "The force pushed onto a surface by the weight of air molecules.", "answer": "What is air pressure?", "dd": false, "image": ""}, {"value": 800, "clue": "Water vapor needs tiny specks of this in the air so it has a surface to condense on.", "answer": "What is dust (or particles)?", "dd": false, "image": ""}, {"value": 1200, "clue": "Measured from its base to its summit, which mountain is taller: Mount Everest or Mauna Kea?", "answer": "What is Mauna Kea?", "dd": false, "image": ""}, {"value": 1600, "clue": "Which is NOT a danger near the deep ocean floor: extreme cold, intense pressure, or bright light?", "answer": "What is bright light?", "dd": false, "image": ""}, {"value": 2000, "clue": "Sitting right below the mesopause, this layer of the atmosphere lies directly above the stratosphere.", "answer": "What is the mesosphere?", "dd": false, "image": ""}]}]}, "final": {"category": "Earth's Crust", "clue": "Name all three main types of rock that make up Earth's crust.", "answer": "What are igneous, sedimentary, and metamorphic?", "image": ""}}, {"id": "gen-sci-hard", "title": "Hard (General Science Mod. 1-7)", "subtitle": "61 clues | Modules 1-7 | Challenge review", "rounds": {"1": [{"name": "History of Science", "clues": [{"value": 200, "clue": "An ancient form of paper made from a plant of the same name.", "answer": "What is papyrus?", "dd": false, "image": ""}, {"value": 400, "clue": "During the sixth and seventh centuries BC, these ancient people are thought to be the world's first real scientists.", "answer": "Who are the ancient Greeks?", "dd": false, "image": ""}, {"value": 600, "clue": "Although Egyptian scientists knew how to treat certain illnesses, much of their process relied on this rather than knowing why treatments worked.", "answer": "What is trial and error?", "dd": false, "image": ""}, {"value": 800, "clue": "Isaac Newton believed this subject was closely linked to science because it helped explain the order of creation.", "answer": "What is math?", "dd": false, "image": ""}, {"value": 1000, "clue": "Toward the end of the Dark Ages, science began to progress again because this worldview replaced the Roman worldview.", "answer": "What is the Christian worldview?", "dd": false, "image": ""}]}, {"name": "Science & Worldview", "clues": [{"value": 200, "clue": "The systematic study of the natural world through observation and experimentation in order to formulate general laws.", "answer": "What is science?", "dd": false, "image": ""}, {"value": 400, "clue": "The discredited idea that living organisms can be spontaneously formed from non-living substances.", "answer": "What is spontaneous generation?", "dd": false, "image": ""}, {"value": 600, "clue": "Scientists should perform this activity so they can refer to their work later, share findings globally, and leave data for future scientists.", "answer": "What is documenting their work?", "dd": false, "image": ""}, {"value": 800, "clue": "The accounts of Aristotle and Ptolemy teach that a scientist should not hold onto an idea just because a brilliant scientist believes it or because it fits these.", "answer": "What are preconceived notions (or what we want to believe)?", "dd": false, "image": ""}, {"value": 1000, "clue": "According to Module 2, confusion from different data interpretations is not science versus religion, but rather this versus this, with science as the battleground.", "answer": "What is worldview versus worldview?", "dd": true, "image": ""}]}, {"name": "The Scientific Method", "clues": [{"value": 200, "clue": "An educated guess that attempts to explain an observation or answer a question.", "answer": "What is a hypothesis?", "dd": false, "image": ""}, {"value": 400, "clue": "A rising helium balloon contradicting the claim that heavier objects always fall faster is an example of this.", "answer": "What is a counter example?", "dd": false, "image": ""}, {"value": 600, "clue": "Unlike a scientific theory, this describes a natural phenomenon or principle supported by extensive evidence and often includes mathematical terms.", "answer": "What is a scientific law?", "dd": false, "image": ""}, {"value": 800, "clue": "After observing, researching, forming a hypothesis, and testing with an experiment, this is the fifth and final step of the scientific method.", "answer": "What is analyzing the results and drawing a conclusion?", "dd": false, "image": ""}, {"value": 1000, "clue": "Measuring a pot's height, circumference, mass, and clay type is this kind of science, whereas matching its designs to ancient funeral texts is historical science.", "answer": "What is operational science?", "dd": false, "image": ""}]}, {"name": "Experiments & Data", "clues": [{"value": 200, "clue": "An aspect of an experiment that changes during the course of the experiment.", "answer": "What is an experimental variable?", "dd": false, "image": ""}, {"value": 400, "clue": "In a chef's tasting test comparing a new spaghetti sauce to an old recipe, the group served the old recipe is this group.", "answer": "What is the control group?", "dd": false, "image": ""}, {"value": 600, "clue": "Because the taste-testers do not know which spaghetti sauce they receive, while the chef does know, the test is this type of experiment.", "answer": "What is a blind experiment?", "dd": false, "image": ""}, {"value": 800, "clue": "In a circle graph of marble colors, the small shaded squares showing which wedge represents each color are called this.", "answer": "What is the legend?", "dd": false, "image": ""}, {"value": 1000, "clue": "In the Module 3 salt-and-egg data table, the table was missing measurement units, an observation column label, and this third essential part.", "answer": "What is a title?", "dd": false, "image": ""}]}, {"name": "Science & Technology", "clues": [{"value": 200, "clue": "This broad term encompasses all scientific pursuits related to living organisms.", "answer": "What is life science?", "dd": false, "image": ""}, {"value": 400, "clue": "Objects made by people, such as tools, weapons, containers, or an unearthed ancient brick wall.", "answer": "What are artifacts?", "dd": false, "image": ""}, {"value": 600, "clue": "While an applied science experiment aims to make something useful, this type of experiment has a goal of simply gaining knowledge.", "answer": "What is a pure science experiment?", "dd": false, "image": ""}, {"value": 800, "clue": "A microwave oven, a paper clip, and a recipe for cement are examples of this, defined as a process or machine that makes life better or a job easier.", "answer": "What is technology?", "dd": false, "image": ""}, {"value": 1000, "clue": "While an archaeologist studies an unearthed brick wall, this type of scientist studies life's history through the preserved remains of once-living organisms.", "answer": "What is a paleontologist?", "dd": false, "image": ""}]}, {"name": "Dating & Testing", "clues": [{"value": 200, "clue": "The process of counting a tree's annual light and dark rings to determine its age.", "answer": "What is dendrochronology?", "dd": false, "image": ""}, {"value": 400, "clue": "Very thick tree rings tell scientists the tree experienced rapid growth because of these conditions, including plenty of water and nutrients.", "answer": "What are good growing conditions?", "dd": false, "image": ""}, {"value": 600, "clue": "Coins discovered with printed dates and the image of a known historical emperor are said to have this rather than an estimated age.", "answer": "What is a known age?", "dd": false, "image": ""}, {"value": 800, "clue": "Checking an ancient document for self-contradictions is an internal test, while uncovering a city mentioned in that document is this kind of test.", "answer": "What is an external test?", "dd": false, "image": ""}, {"value": 1000, "clue": "Used to conclude that an axe in sediment above a buried city is younger than the city, this principle states upper layers are younger than lower ones.", "answer": "What is the principle of superposition?", "dd": false, "image": ""}]}], "2": [{"name": "Space & Light", "clues": [{"value": 400, "clue": "The branch of science that deals with the physical universe beyond Earth's atmosphere.", "answer": "What is astronomy?", "dd": false, "image": ""}, {"value": 800, "clue": "The amount of light or radiation reflected by a surface, typically that of a planet or moon.", "answer": "What is albedo?", "dd": false, "image": ""}, {"value": 1200, "clue": "An organized system of millions or billions of stars, gas, solar systems, and dust held together by gravitational attraction.", "answer": "What is a galaxy?", "dd": false, "image": ""}, {"value": 1600, "clue": "While a 'repressing' telescope does not exist, these are the two real types of telescopes covered in Module 5.", "answer": "What are reflecting and refracting telescopes?", "dd": false, "image": ""}, {"value": 2000, "clue": "Shorter in wavelength than the rainbow colors of visible light, this wavelength of light is not visible to the human eye.", "answer": "What is ultraviolet light?", "dd": false, "image": ""}]}, {"name": "Sun, Planets & Comets", "clues": [{"value": 400, "clue": "A force of attraction existing between any two masses.", "answer": "What is gravity?", "dd": false, "image": ""}, {"value": 800, "clue": "A comet has no tail when far from the sun, and when it does form a tail, the tail always points in this direction.", "answer": "What is away from the sun?", "dd": false, "image": ""}, {"value": 1200, "clue": "Disappearing on the sun's western edge and reappearing on the eastern edge about two weeks later, these visible features prove the sun rotates.", "answer": "What are sunspots?", "dd": false, "image": ""}, {"value": 1600, "clue": "Unlike Jovian planets, dense terrestrial planets with slow rotation and few satellites do not have these encircling features.", "answer": "What are planetary rings?", "dd": true, "image": ""}, {"value": 2000, "clue": "During a total solar eclipse when the Moon blocks the sun's rays, this outer part of the sun and its loops of gas remain visible.", "answer": "What is the corona?", "dd": false, "image": ""}]}, {"name": "Earth & Rocks", "clues": [{"value": 400, "clue": "Inorganic crystalline substances found naturally in the Earth.", "answer": "What are minerals?", "dd": false, "image": ""}, {"value": 800, "clue": "What scientists know about the interior layers of Earth comes primarily from this type of observation rather than direct observation.", "answer": "What are indirect observations?", "dd": false, "image": ""}, {"value": 1200, "clue": "Unlike coral, which is made from tiny animals, these three rock types make up Earth's crust.", "answer": "What are igneous, sedimentary, and metamorphic rock?", "dd": false, "image": ""}, {"value": 1600, "clue": "Between the top of the mantle and Earth's inner core, this deeper location has higher temperature and pressure.", "answer": "What is the inner core?", "dd": false, "image": ""}, {"value": 2000, "clue": "Resulting from local volcanic activity, small amounts of this type of rock are found at the very top of the Grand Canyon.", "answer": "What is igneous rock?", "dd": false, "image": ""}]}, {"name": "Fossils & Geology", "clues": [{"value": 400, "clue": "The decayed remains of once-living creatures found in soil.", "answer": "What is humus?", "dd": false, "image": ""}, {"value": 800, "clue": "A surface of erosion that separates one layer of rock from another.", "answer": "What is an unconformity?", "dd": false, "image": ""}, {"value": 1200, "clue": "Plant roots extending into rocks, freezing water, and wind erosion are examples of this type of weathering, which does not alter chemical composition.", "answer": "What is physical weathering?", "dd": false, "image": ""}, {"value": 1600, "clue": "This fossilization process happens when extreme pressure forces liquids and gases out of a buried organism, leaving a paper-thin film of mostly carbon.", "answer": "What is carbonization?", "dd": true, "image": ""}, {"value": 2000, "clue": "Uniformitarians believe sedimentary rock formed slowly like today, while this group believes much of Earth's geology came from past one-time events.", "answer": "What are catastrophists?", "dd": false, "image": ""}]}, {"name": "Weather & Air", "clues": [{"value": 400, "clue": "Moisture falling from the atmosphere as rain, snow, or hail.", "answer": "What is precipitation?", "dd": false, "image": ""}, {"value": 800, "clue": "While weather is a daily or weekly status of the atmosphere, this is the long-term overall physical conditions of a region.", "answer": "What is climate?", "dd": false, "image": ""}, {"value": 1200, "clue": "Heating air inside a closed container makes air molecules move faster and bump more often, causing this to increase.", "answer": "What is air pressure?", "dd": false, "image": ""}, {"value": 1600, "clue": "Dust or other tiny particles must exist in the air so water vapor has this in order to condense from gas to liquid.", "answer": "What is a surface to condense on?", "dd": false, "image": ""}, {"value": 2000, "clue": "While a high-pressure area (H) brings cool, clear weather, land beneath a low-pressure area (L) typically experiences this kind of weather.", "answer": "What is warm, cloudy, and sometimes stormy weather?", "dd": false, "image": ""}]}, {"name": "Sky to Deep Sea", "clues": [{"value": 400, "clue": "Measured from base to summit at over 10,000 meters, this mountain is taller than Mount Everest.", "answer": "What is Mauna Kea?", "dd": false, "image": ""}, {"value": 800, "clue": "While deep-sea diving brings intense pressure, extreme cold, and salty conditions, this is NOT a challenge because the deep ocean floor is completely dark.", "answer": "What is bright light?", "dd": false, "image": ""}, {"value": 1200, "clue": "Located between the stratopause at 50 km and the mesopause at 85 km, this layer of the atmosphere lies directly above the stratosphere.", "answer": "What is the mesosphere?", "dd": false, "image": ""}, {"value": 1600, "clue": "Above the turbopause at 80 km is the heterosphere, while the boundary between the troposphere and stratosphere is called this.", "answer": "What is the tropopause?", "dd": false, "image": ""}, {"value": 2000, "clue": "El Nino-Southern Oscillation and other climate oscillations support the idea that severe and calm weather seasons across regions are connected and follow this pattern.", "answer": "What is cyclical weather (or a cyclical see-saw pattern)?", "dd": false, "image": ""}]}]}, "final": {"category": "Meteorology", "clue": "To predict the weather, meteorologists measure these five specific properties of air at various altitudes.", "answer": "What are temperature, pressure, humidity, wind direction, and wind speed?", "image": ""}}, {"id": "chem-mod-1-8", "title": "Chemistry (Mod. 1-8)", "subtitle": "61 clues | Modules 1-8 | Concept-focused chemistry review", "rounds": {"1": [{"name": "Measurements & Metric", "clues": [{"value": 200, "clue": "In the metric system, the prefix kilo- represents this number.", "answer": "What is 1,000?", "dd": false, "image": ""}, {"value": 400, "clue": "While the gram is the base metric unit for mass, this is the base metric unit for volume.", "answer": "What is the liter?", "dd": false, "image": ""}, {"value": 600, "clue": "One milliliter of liquid takes up the exact same volume as one of these cubic metric units.", "answer": "What is a cubic centimeter (cm3 or cc)?", "dd": false, "image": ""}, {"value": 800, "clue": "While precision depends on the number of decimal places, this term describes how close a measurement is to the true value.", "answer": "What is accuracy?", "dd": false, "image": ""}, {"value": 1000, "clue": "Adding 273.15 to a temperature in degrees Celsius converts it into this temperature scale.", "answer": "What is Kelvin?", "dd": false, "image": ""}]}, {"name": "Matter & Chemical Laws", "clues": [{"value": 200, "clue": "Containing only one type of atom or molecule, an element or compound is classified as this kind of substance.", "answer": "What is a pure substance?", "dd": false, "image": ""}, {"value": 400, "clue": "Italian salad dressing, which is not uniform throughout, is an example of this type of mixture.", "answer": "What is a heterogeneous mixture?", "dd": false, "image": ""}, {"value": 600, "clue": "This fundamental scientific law states that matter cannot be created or destroyed.", "answer": "What is the law of mass conservation?", "dd": false, "image": ""}, {"value": 800, "clue": "This law states that a given chemical compound is always made up of the exact same proportion of its elements.", "answer": "What is the law of definite proportions?", "dd": false, "image": ""}, {"value": 1000, "clue": "This principle states that when elements combine in different proportions, they produce different compounds.", "answer": "What is the law of multiple proportions?", "dd": false, "image": ""}]}, {"name": "Inside the Atom", "clues": [{"value": 200, "clue": "When two positive electrical charges are brought near each other, they do this.", "answer": "What is repel?", "dd": false, "image": ""}, {"value": 400, "clue": "In a neutral atom with no overall charge, the number of protons is equal to the number of these particles.", "answer": "What are electrons?", "dd": false, "image": ""}, {"value": 600, "clue": "Among protons, neutrons, and electrons, this subatomic particle is the heaviest.", "answer": "What is the neutron?", "dd": false, "image": ""}, {"value": 800, "clue": "Equal to the sum of an atom's protons and neutrons, the 23 in 23Na represents this number.", "answer": "What is the mass number?", "dd": false, "image": ""}, {"value": 1000, "clue": "Atoms of the same element that have different masses because of differing neutron counts are called these.", "answer": "What are isotopes?", "dd": false, "image": ""}]}, {"name": "Light & Orbitals", "clues": [{"value": 200, "clue": "According to the rainbow mnemonic ROY G. BIV, between blue light and yellow light, this color has the longer wavelength and less energy.", "answer": "What is yellow light?", "dd": false, "image": ""}, {"value": 400, "clue": "Two beams of light with the exact same brightness also have the same wave height, known as this property.", "answer": "What is amplitude?", "dd": false, "image": ""}, {"value": 600, "clue": "All forms of matter naturally try to stay in this lowest possible energy state.", "answer": "What is the ground state (or lowest energy state)?", "dd": false, "image": ""}, {"value": 800, "clue": "While Crookes's tube confirmed electrons, this scientist's famous experiment showed that protons exist as part of the atom.", "answer": "Who is Rutherford?", "dd": false, "image": ""}, {"value": 1000, "clue": "Listed in order, the s-, p-, and d-orbitals can hold a maximum of these three numbers of electrons.", "answer": "What are 2, 6, and 10?", "dd": true, "image": ""}]}, {"name": "Bonds & Naming", "clues": [{"value": 200, "clue": "Made of a metal and a nonmetal bonded together, this type of compound conducts electricity when dissolved in water.", "answer": "What is an ionic compound?", "dd": false, "image": ""}, {"value": 400, "clue": "Formed when two or more nonmetals share electrons, this type of compound uses prefixes like mono-, di-, and tri- in its name.", "answer": "What is a covalent compound?", "dd": false, "image": ""}, {"value": 600, "clue": "Using covalent prefixes, the compound with the chemical formula N2O3 is given this two-word name.", "answer": "What is dinitrogen trioxide?", "dd": false, "image": ""}, {"value": 800, "clue": "Using ionic naming rules without prefixes, the compound Ca3N2 is called this.", "answer": "What is calcium nitride?", "dd": false, "image": ""}, {"value": 1000, "clue": "In the name iron (III) oxide, the Roman numeral III tells you that each iron atom carries this positive charge.", "answer": "What is +3?", "dd": false, "image": ""}]}, {"name": "Electrons & Periodic Trends", "clues": [{"value": 200, "clue": "Located in an atom's highest energy level, these outermost electrons are represented by dots in a Lewis structure.", "answer": "What are valence electrons?", "dd": false, "image": ""}, {"value": 400, "clue": "When metal ions form in ionic compounds, they give up electrons and develop this type of electrical charge.", "answer": "What is a positive charge?", "dd": false, "image": ""}, {"value": 600, "clue": "This chemical rule states that almost all atoms strive to have eight valence electrons.", "answer": "What is the octet rule?", "dd": false, "image": ""}, {"value": 800, "clue": "This periodic property measures how easily an atom attracts an electron to itself.", "answer": "What is electronegativity?", "dd": false, "image": ""}, {"value": 1000, "clue": "This atmospheric gas absorbs and protects Earth from harmful ultraviolet light coming from the sun.", "answer": "What is ozone?", "dd": false, "image": ""}]}], "2": [{"name": "Molecular Shapes", "clues": [{"value": 400, "clue": "A bond formed by the equal sharing of electrons between two atoms is called this.", "answer": "What is a nonpolar covalent bond?", "dd": false, "image": ""}, {"value": 800, "clue": "If water will not dissolve a nonpolar substance, a nonpolar liquid like this common kitchen oil can dissolve it instead.", "answer": "What is vegetable oil?", "dd": false, "image": ""}, {"value": 1200, "clue": "A molecule with a 105-degree bond angle has this simple one-word three-dimensional shape.", "answer": "What is bent?", "dd": false, "image": ""}, {"value": 1600, "clue": "A molecule with a 109-degree bond angle has this three-dimensional shape.", "answer": "What is tetrahedral?", "dd": false, "image": ""}, {"value": 2000, "clue": "In VSEPR theory, this nonbonding pair of electrons repels other electron groups more strongly than a bond does.", "answer": "What is a lone pair (or nonbonding electron pair)?", "dd": false, "image": ""}]}, {"name": "Physical & Chemical Changes", "clues": [{"value": 400, "clue": "Changing a substance from a solid into a liquid is a physical phase change known by this name.", "answer": "What is melting?", "dd": false, "image": ""}, {"value": 800, "clue": "Thawing a frozen turkey and mowing a lawn do not alter the molecules present, making both of them this kind of change.", "answer": "What is a physical change?", "dd": false, "image": ""}, {"value": 1200, "clue": "Wood burning in a fireplace and plants performing photosynthesis alter the molecules present, making both of them this kind of change.", "answer": "What is a chemical change?", "dd": false, "image": ""}, {"value": 1600, "clue": "Found by dividing mass by volume, this physical property can prove whether a shiny nugget is really gold.", "answer": "What is density?", "dd": false, "image": ""}, {"value": 2000, "clue": "Ice floats because liquid water is more dense than solid ice, whereas frozen HNO3 is more dense than liquid HNO3 and will do this.", "answer": "What is sink (or not float)?", "dd": false, "image": ""}]}, {"name": "Reaction Types", "clues": [{"value": 400, "clue": "When individual elements combine to create a single compound, the reaction is classified as this type.", "answer": "What is a formation reaction?", "dd": false, "image": ""}, {"value": 800, "clue": "When a single compound breaks down into its constituent elements, the reaction is classified as this type.", "answer": "What is a decomposition reaction?", "dd": false, "image": ""}, {"value": 1200, "clue": "Adding oxygen to a substance to produce carbon dioxide and water is classified as this type of reaction.", "answer": "What is a combustion reaction?", "dd": false, "image": ""}, {"value": 1600, "clue": "When a fireplace or furnace has poor airflow, incomplete combustion can produce this dangerous gas.", "answer": "What is carbon monoxide?", "dd": false, "image": ""}, {"value": 2000, "clue": "Elements like nitrogen (N2), oxygen (O2), and fluorine (F2) naturally pair up as two identical atoms called this.", "answer": "What are homonuclear diatomics?", "dd": false, "image": ""}]}, {"name": "Moles & Mass", "clues": [{"value": 400, "clue": "To calculate the mass of a molecule in amu, you simply add together the individual masses of all of these inside it.", "answer": "What are the atoms?", "dd": false, "image": ""}, {"value": 800, "clue": "To convert a given number of moles of a substance into grams, you perform this math operation using the mass of one mole.", "answer": "What is multiply?", "dd": false, "image": ""}, {"value": 1200, "clue": "The coefficients in a balanced chemical equation tell you the ratio of molecules or moles, never this unit of mass.", "answer": "What are grams?", "dd": false, "image": ""}, {"value": 1600, "clue": "Because lithium atoms are much lighter than gold atoms, 10 grams of lithium contains more atoms than 150 grams of gold because it has more of these.", "answer": "What are moles?", "dd": false, "image": ""}, {"value": 2000, "clue": "For any molecule, its mass in amu is numerically equal to the mass in grams of this specific quantity.", "answer": "What is one mole?", "dd": false, "image": ""}]}, {"name": "Stoichiometry Basics", "clues": [{"value": 400, "clue": "Relating the quantities of different substances in a chemical equation is called this.", "answer": "What is stoichiometry?", "dd": false, "image": ""}, {"value": 800, "clue": "The number placed to the left of a substance in a chemical equation to describe mole ratios is called this.", "answer": "What is a stoichiometric coefficient?", "dd": false, "image": ""}, {"value": 1200, "clue": "The chemical responsible for stopping a reaction and determining how much product is made is called this.", "answer": "What is the limiting reactant?", "dd": false, "image": ""}, {"value": 1600, "clue": "In Fe2O3 + 3CO -> 2Fe + 3CO2, reacting 2 moles of Fe2O3 with 3 moles of CO makes CO the limiting reactant and produces this many moles of Fe.", "answer": "What is 2 moles?", "dd": true, "image": ""}, {"value": 2000, "clue": "Gay-Lussac's law lets stoichiometric coefficients relate volumes directly, but only when the substances are in this state of matter.", "answer": "What is a gas?", "dd": false, "image": ""}]}, {"name": "Formulas & Ions", "clues": [{"value": 400, "clue": "Both ionic and covalent compound naming systems put this three-letter ending on the nonmetal.", "answer": "What is -ide?", "dd": false, "image": ""}, {"value": 800, "clue": "Following covalent naming rules, sulfur trioxide has this short chemical formula.", "answer": "What is SO3?", "dd": false, "image": ""}, {"value": 1200, "clue": "This type of chemical formula shows the simplest whole-number ratio of atoms in a molecule.", "answer": "What is an empirical formula?", "dd": false, "image": ""}, {"value": 1600, "clue": "To convert an empirical formula into a molecular formula, you must know this measurement of the molecule.", "answer": "What is the mass of the molecule (or molecular mass)?", "dd": false, "image": ""}, {"value": 2000, "clue": "Often called a cross between covalent and ionic compounds, these charged groups of covalently bonded atoms include ammonium and carbonate.", "answer": "What are polyatomic ions?", "dd": true, "image": ""}]}]}, "final": {"category": "Periodic Trends", "clue": "Moving from left to right across the periodic table, both electronegativity and this periodic property increase.", "answer": "What is ionization energy?", "image": ""}}];
+
+    const GRID_OPTIONS = {
+      "6x5": { cols: 6, rows: 5 },
+      "5x4": { cols: 5, rows: 4 },
+      "4x4": { cols: 4, rows: 4 },
+      "4x3": { cols: 4, rows: 3 }
+    };
+
+    /* ================= STATE ================= */
+    let allGames = BUILT_IN_GAMES.map(g => JSON.parse(JSON.stringify(g)));
+    let currentMode = "hub"; // hub | board | host | split | buzzer
+    let hostTab = "board";   // board | teams | games | settings
+    let roomCode = randomRoomCode();
+    let soundEnabled = true;
+    let customAudioUrl = APP_CONFIG.customThemeUrl || "";
+
+    let fbApp = null;
+    let fbDb = null;
+    let fbStateRef = null;
+    let fbBuzzRef = null;
+    let cloudConnected = false;
+    let bcChannel = null;
+    let applyingRemote = false;
+    let fjInterval = null;
+    let audioCtx = null;
+    let synthTimerHandles = [];
+
+    function createInitialState(gameId) {
+      const id = gameId || allGames[0].id;
+      return {
+        version: 1,
+        updatedAt: Date.now(),
+        gameId: id,
+        customGame: null,
+        gridSize: "6x5",
+        round: "1", // "1" | "2" | "Final"
+        used: {},   // key: "1-c-r" => true
+        teams: [
+          { name: "Team 1", score: 0 },
+          { name: "Team 2", score: 0 },
+          { name: "Team 3", score: 0 }
+        ],
+        deductWrong: true,
+        buzzersEnabled: false,
+        buzzersOpen: false,
+        buzzWinner: null, // { teamIndex, teamName, ts }
+        activeClue: null, // { round, c, r, isDD, ddStage: 'splash'|'clue', ddTeam, ddWager, answerShown }
+        finalState: {
+          stage: "category", // category | clue | answer | winner
+          wagers: [0, 0, 0],
+          judged: ["pending", "pending", "pending"], // "correct" | "wrong" | "pending"
+          timerEnd: 0
+        },
+        lastSound: null // { name, ts }
+      };
+    }
+
+    let state = createInitialState(allGames[0].id);
+
+    /* ================= UTILITIES ================= */
+    function randomRoomCode() {
+      const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += letters[Math.floor(Math.random() * letters.length)];
+      return out;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatMoney(val) {
+      const n = Number(val) || 0;
+      return (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function getActiveGame() {
+      if (state.customGame && state.gameId === state.customGame.id) return state.customGame;
+      return allGames.find(g => g.id === state.gameId) || allGames[0];
+    }
+
+    function getVisibleGrid(roundKey) {
+      const game = getActiveGame();
+      const rawCats = (game.rounds && game.rounds[roundKey]) ? game.rounds[roundKey] : [];
+      const cfg = GRID_OPTIONS[state.gridSize] || GRID_OPTIONS["6x5"];
+      const cols = Math.min(cfg.cols, rawCats.length);
+      const cats = rawCats.slice(0, cols).map(cat => ({
+        name: cat.name,
+        clues: cat.clues.slice(0, Math.min(cfg.rows, cat.clues.length)).map(cl => Object.assign({}, cl))
+      }));
+
+      // Ensure visible Daily Doubles match Jeopardy rules (1 in Round 1, 2 in Round 2)
+      const neededDD = roundKey === "2" ? 2 : 1;
+      let ddCount = 0;
+      cats.forEach(cat => cat.clues.forEach(cl => { if (cl.dd) ddCount++; }));
+      if (ddCount < neededDD && cats.length > 0) {
+        const candidates = [];
+        for (let r = cats[0].clues.length - 1; r >= 0; r--) {
+          for (let c = cats.length - 1; c >= 0; c--) {
+            if (cats[c].clues[r] && !cats[c].clues[r].dd) candidates.push({ c, r });
+          }
+        }
+        let idx = roundKey === "2" ? 1 : 0;
+        while (ddCount < neededDD && candidates.length > 0) {
+          const pick = candidates.splice(idx % candidates.length, 1)[0];
+          cats[pick.c].clues[pick.r].dd = true;
+          ddCount++;
+          idx += 2;
+        }
+      }
+      const rows = cats.length > 0 ? cats[0].clues.length : 0;
+      return { cats, cols, rows };
+    }
+
+    /* ================= WEB AUDIO + THINKING MUSIC ================= */
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function playTone(freq, startOffset, duration, type, volume) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime + startOffset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playLocalSound(name) {
+      if (!soundEnabled) return;
+      // Avoid double audio in split mode (only play once per event)
+      if (name === "boardFill") {
+        [330, 392, 494, 587, 659, 784].forEach((f, i) => playTone(f, i * 0.065, 0.14, "sine", 0.12));
+      } else if (name === "clueOpen") {
+        playTone(523.25, 0, 0.09, "sine", 0.12);
+        playTone(659.25, 0.06, 0.12, "sine", 0.12);
+      } else if (name === "dailyDouble") {
+        const notes = [880, 659, 988, 740, 1108, 830, 1318, 988, 1568, 1175];
+        notes.forEach((f, i) => playTone(f, i * 0.055, 0.09, "sawtooth", 0.11));
+      } else if (name === "correct") {
+        playTone(587.33, 0, 0.12, "triangle", 0.18);
+        playTone(880.0, 0.1, 0.28, "triangle", 0.2);
+      } else if (name === "wrong") {
+        playTone(190, 0, 0.18, "sawtooth", 0.14);
+        playTone(145, 0.16, 0.28, "sawtooth", 0.14);
+      } else if (name === "timesUp") {
+        [0, 0.18, 0.36].forEach(t => playTone(440, t, 0.13, "square", 0.12));
+      } else if (name === "buzzIn") {
+        playTone(784, 0, 0.08, "triangle", 0.2);
+        playTone(1046.5, 0.07, 0.2, "triangle", 0.22);
+      } else if (name === "thinkStart") {
+        startThinkingMusic();
+      } else if (name === "thinkStop") {
+        stopThinkingMusic();
+      }
+    }
+
+    function startThinkingMusic() {
+      stopThinkingMusic();
+      if (!soundEnabled) return;
+      if (customAudioUrl) {
+        const audio = document.getElementById("custom-theme-audio");
+        audio.src = customAudioUrl;
+        audio.currentTime = 0;
+        audio.play().catch(() => startSynthThinkMusic());
+        return;
+      }
+      startSynthThinkMusic();
+    }
+
+    function startSynthThinkMusic() {
+      // Original 30-second rhythmic quiz-show countdown melody (120 BPM, 60 beats = 30s)
+      const phrase = [
+        392, 523, 392, 330, 392, 523, 392, 0,
+        392, 523, 392, 523, 659, 587, 523, 494,
+        392, 523, 392, 330, 392, 523, 392, 0,
+        523, 440, 392, 349, 330, 294, 262, 0
+      ];
+      const bass = [131, 196, 131, 196, 175, 196, 131, 196];
+      const beatMs = 480;
+      let step = 0;
+      function tick() {
+        if (step >= 62) {
+          playTone(262, 0, 0.45, "triangle", 0.18);
+          playTone(523, 0, 0.45, "triangle", 0.18);
+          stopThinkingMusic();
+          return;
+        }
+        const f = phrase[step % phrase.length];
+        if (f > 0) playTone(f, 0, 0.22, "triangle", 0.15);
+        const b = bass[step % bass.length];
+        if (step % 2 === 0) playTone(b, 0, 0.25, "sine", 0.11);
+        step++;
+      }
+      tick();
+      const handle = setInterval(tick, beatMs);
+      synthTimerHandles.push(handle);
+    }
+
+    function stopThinkingMusic() {
+      synthTimerHandles.forEach(h => clearInterval(h));
+      synthTimerHandles = [];
+      const audio = document.getElementById("custom-theme-audio");
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+      }
+    }
+
+    /* ================= SYNC ENGINE (FIREBASE + LOCAL OFFLINE) ================= */
+    function getSavedFirebaseConfig() {
+      try {
+        const raw = localStorage.getItem("jeopardy_firebase_config");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.databaseURL) return parsed;
+        }
+      } catch (e) {}
+      if (APP_CONFIG.firebaseConfig && APP_CONFIG.firebaseConfig.databaseURL) {
+        return APP_CONFIG.firebaseConfig;
+      }
+      return null;
+    }
+
+    function initSyncForRoom(code) {
+      roomCode = (code || "ATOM").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4) || "ATOM";
+      const roomInput = document.getElementById("hub-room-input");
+      if (roomInput) roomInput.value = roomCode;
+
+      // Local BroadcastChannel
+      if (bcChannel) { try { bcChannel.close(); } catch (e) {} }
+      if (typeof BroadcastChannel !== "undefined") {
+        bcChannel = new BroadcastChannel("jeopardy_room_" + roomCode);
+        bcChannel.onmessage = (ev) => {
+          if (ev.data && ev.data.type === "state") {
+            applyIncomingState(ev.data.payload);
+          } else if (ev.data && ev.data.type === "buzz") {
+            handleIncomingBuzzLocal(ev.data.payload);
+          }
+        };
+      }
+
+      // Firebase Realtime Database
+      if (fbStateRef) { try { fbStateRef.off(); } catch (e) {} fbStateRef = null; }
+      if (fbBuzzRef) { try { fbBuzzRef.off(); } catch (e) {} fbBuzzRef = null; }
+      cloudConnected = false;
+
+      const fbCfg = getSavedFirebaseConfig();
+      if (fbCfg && fbCfg.databaseURL && typeof firebase !== "undefined") {
+        try {
+          if (!firebase.apps.length) {
+            fbApp = firebase.initializeApp(fbCfg);
+          } else {
+            fbApp = firebase.app();
+          }
+          fbDb = firebase.database();
+          fbStateRef = fbDb.ref("jeopardy_rooms/" + roomCode + "/state");
+          fbBuzzRef = fbDb.ref("jeopardy_rooms/" + roomCode + "/buzz");
+          cloudConnected = true;
+
+          fbStateRef.on("value", (snap) => {
+            const val = snap.val();
+            if (val) applyIncomingState(val);
+          });
+          fbBuzzRef.on("value", (snap) => {
+            const val = snap.val();
+            if (val && state.buzzersEnabled && state.buzzersOpen && !state.buzzWinner) {
+              state.buzzWinner = val;
+              playLocalSound("buzzIn");
+              renderAll();
+            } else if (!val && state.buzzWinner) {
+              state.buzzWinner = null;
+              renderAll();
+            }
+          });
+        } catch (err) {
+          console.warn("Firebase init fallback to local:", err);
+          cloudConnected = false;
+        }
+      }
+
+      // Load local snapshot if offline
+      if (!cloudConnected) {
+        try {
+          const cached = localStorage.getItem("jeopardy_state_" + roomCode);
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && parsed.gameId) state = parsed;
+          }
+        } catch (e) {}
+      }
+
+      updateSyncIndicators();
+      renderAll();
+    }
+
+    function updateSyncIndicators() {
+      const dot = document.getElementById("hub-sync-dot");
+      const txt = document.getElementById("hub-sync-text");
+      if (dot && txt) {
+        if (cloudConnected) {
+          dot.classList.add("cloud");
+          txt.textContent = "Firebase Cloud Sync Active";
+        } else {
+          dot.classList.remove("cloud");
+          txt.textContent = "Local Offline Mode (Dual-Window & Split Ready)";
+        }
+      }
+    }
+
+    function broadcastState(soundName) {
+      state.updatedAt = Date.now();
+      if (soundName) {
+        state.lastSound = { name: soundName, ts: Date.now() };
+        playLocalSound(soundName);
+      }
+      try {
+        localStorage.setItem("jeopardy_state_" + roomCode, JSON.stringify(state));
+      } catch (e) {}
+      if (bcChannel) {
+        try { bcChannel.postMessage({ type: "state", payload: state }); } catch (e) {}
+      }
+      if (cloudConnected && fbStateRef) {
+        fbStateRef.set(JSON.parse(JSON.stringify(state))).catch(err => console.warn("Firebase write error:", err));
+      }
+      renderAll();
+    }
+
+    let lastPlayedSoundTs = 0;
+    function applyIncomingState(incoming) {
+      if (!incoming) return;
+      applyingRemote = true;
+      state = Object.assign(createInitialState(incoming.gameId), incoming);
+      if (!state.used) state.used = {};
+      if (!state.teams || state.teams.length !== 3) {
+        state.teams = [
+          { name: "Team 1", score: 0 },
+          { name: "Team 2", score: 0 },
+          { name: "Team 3", score: 0 }
+        ];
+      }
+      if (!state.finalState) {
+        state.finalState = { stage: "category", wagers: [0,0,0], judged: ["pending","pending","pending"], timerEnd: 0 };
+      }
+      if (!state.finalState.wagers) state.finalState.wagers = [0,0,0];
+      if (!state.finalState.judged) state.finalState.judged = ["pending","pending","pending"];
+      if (state.customGame && !allGames.some(g => g.id === state.customGame.id)) {
+        allGames.push(state.customGame);
+        populateGameDropdowns();
+      }
+      if (state.lastSound && state.lastSound.ts > lastPlayedSoundTs) {
+        lastPlayedSoundTs = state.lastSound.ts;
+        // Play sound on projector/board view (avoid playing on controller phone unless split)
+        if (currentMode === "board") {
+          playLocalSound(state.lastSound.name);
+        }
+      }
+      applyingRemote = false;
+      renderAll();
+    }
+
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === "jeopardy_state_" + roomCode && ev.newValue) {
+        try { applyIncomingState(JSON.parse(ev.newValue)); } catch (e) {}
+      }
+    });
+
+    function handleIncomingBuzzLocal(payload) {
+      if (!state.buzzersEnabled || !state.buzzersOpen || state.buzzWinner) return;
+      state.buzzWinner = payload;
+      broadcastState("buzzIn");
+    }
+
+    /* ================= GAME ACTIONS ================= */
+    function setGridSize(sz) {
+      if (!GRID_OPTIONS[sz]) return;
+      state.gridSize = sz;
+      document.querySelectorAll("#hub-grid-pills .pill-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.grid === sz);
+      });
+      broadcastState();
+    }
+
+    function selectGame(gameId) {
+      const keepTeams = state.teams.map(t => ({ name: t.name, score: 0 }));
+      const keepGrid = state.gridSize;
+      const keepDeduct = state.deductWrong;
+      const keepBuzz = state.buzzersEnabled;
+      const foundCustom = (state.customGame && state.customGame.id === gameId) ? state.customGame : null;
+      state = createInitialState(gameId);
+      state.teams = keepTeams;
+      state.gridSize = keepGrid;
+      state.deductWrong = keepDeduct;
+      state.buzzersEnabled = keepBuzz;
+      state.customGame = foundCustom;
+      clearBuzzNode();
+      stopThinkingMusic();
+      broadcastState("boardFill");
+      showToast("Loaded: " + getActiveGame().title);
+    }
+
+    function onHubGameChange(val) {
+      state.gameId = val;
+      if (state.customGame && state.customGame.id !== val) state.customGame = null;
+      broadcastState();
+    }
+
+    function switchRound(rnd) {
+      state.round = rnd;
+      state.activeClue = null;
+      state.buzzersOpen = false;
+      state.buzzWinner = null;
+      clearBuzzNode();
+      stopThinkingMusic();
+      if (rnd === "Final") {
+        state.finalState = { stage: "category", wagers: [0,0,0], judged: ["pending","pending","pending"], timerEnd: 0 };
+      }
+      broadcastState("boardFill");
+    }
+
+    function openClue(c, r) {
+      if (state.round === "Final") return;
+      const key = state.round + "-" + c + "-" + r;
+      if (state.used[key]) return;
+      const grid = getVisibleGrid(state.round);
+      const cl = grid.cats[c] && grid.cats[c].clues[r];
+      if (!cl) return;
+
+      clearBuzzNode();
+      state.buzzWinner = null;
+      state.buzzersOpen = false;
+      state.activeClue = {
+        round: state.round,
+        c, r,
+        isDD: !!cl.dd,
+        ddStage: cl.dd ? "splash" : "clue",
+        ddTeam: 0,
+        ddWager: Math.min(cl.value, 1000),
+        answerShown: false
+      };
+      broadcastState(cl.dd ? "dailyDouble" : "clueOpen");
+    }
+
+    function startDailyDoubleClue() {
+      if (!state.activeClue) return;
+      const teamEl = document.getElementById("dd-team-select");
+      const wagerEl = document.getElementById("dd-wager-input");
+      if (teamEl) state.activeClue.ddTeam = parseInt(teamEl.value, 10) || 0;
+      if (wagerEl) state.activeClue.ddWager = Math.max(0, parseInt(wagerEl.value, 10) || 0);
+      state.activeClue.ddStage = "clue";
+      broadcastState("clueOpen");
+    }
+
+    function getCurrentClueObject() {
+      if (!state.activeClue) return null;
+      const grid = getVisibleGrid(state.activeClue.round);
+      const cat = grid.cats[state.activeClue.c];
+      const cl = cat && cat.clues[state.activeClue.r];
+      if (!cl) return null;
+      return {
+        category: cat.name,
+        value: state.activeClue.isDD ? state.activeClue.ddWager : cl.value,
+        baseValue: cl.value,
+        clue: cl.clue,
+        answer: cl.answer,
+        image: cl.image || "",
+        isDD: state.activeClue.isDD
+      };
+    }
+
+    function revealAnswerOnBoard() {
+      if (!state.activeClue) return;
+      state.activeClue.answerShown = true;
+      state.buzzersOpen = false;
+      broadcastState();
+    }
+
+    function scoreTeamForClue(teamIdx, isCorrect) {
+      const info = getCurrentClueObject();
+      if (!info) return;
+      const val = info.value;
+      if (isCorrect) {
+        state.teams[teamIdx].score += val;
+        const key = state.activeClue.round + "-" + state.activeClue.c + "-" + state.activeClue.r;
+        state.used[key] = true;
+        state.activeClue.answerShown = true;
+        state.buzzersOpen = false;
+        broadcastState("correct");
+        setTimeout(() => {
+          if (state.activeClue && state.activeClue.answerShown) {
+            state.activeClue = null;
+            state.buzzWinner = null;
+            clearBuzzNode();
+            broadcastState();
+          }
+        }, 1400);
+      } else {
+        if (state.deductWrong || info.isDD) {
+          state.teams[teamIdx].score -= val;
+        }
+        state.buzzWinner = null;
+        clearBuzzNode();
+        if (info.isDD) {
+          const key = state.activeClue.round + "-" + state.activeClue.c + "-" + state.activeClue.r;
+          state.used[key] = true;
+          state.activeClue.answerShown = true;
+        }
+        broadcastState("wrong");
+      }
+    }
+
+    function closeClue(markUsed) {
+      if (state.activeClue && markUsed) {
+        const key = state.activeClue.round + "-" + state.activeClue.c + "-" + state.activeClue.r;
+        state.used[key] = true;
+      }
+      state.activeClue = null;
+      state.buzzersOpen = false;
+      state.buzzWinner = null;
+      clearBuzzNode();
+      broadcastState();
+    }
+
+    function toggleBuzzersOpen(open) {
+      state.buzzersOpen = open;
+      if (!open) {
+        state.buzzWinner = null;
+        clearBuzzNode();
+      } else {
+        state.buzzWinner = null;
+        clearBuzzNode();
+      }
+      broadcastState();
+    }
+
+    function clearBuzzNode() {
+      if (cloudConnected && fbBuzzRef) {
+        fbBuzzRef.remove().catch(() => {});
+      }
+    }
+
+    function pressBuzzer() {
+      if (!state.buzzersEnabled || !state.buzzersOpen || state.buzzWinner) return;
+      const idx = parseInt(document.getElementById("buzzer-team-select").value, 10) || 0;
+      const payload = { teamIndex: idx, teamName: state.teams[idx].name, ts: Date.now() };
+      if (cloudConnected && fbBuzzRef) {
+        fbBuzzRef.transaction(curr => curr === null ? payload : undefined);
+      } else {
+        if (bcChannel) bcChannel.postMessage({ type: "buzz", payload });
+        handleIncomingBuzzLocal(payload);
+      }
+    }
+
+    /* ================= FINAL JEOPARDY ACTIONS ================= */
+    function updateFinalWager(idx, val) {
+      state.finalState.wagers[idx] = Math.max(0, parseInt(val, 10) || 0);
+      broadcastState();
+    }
+
+    function setFinalStage(stage) {
+      state.finalState.stage = stage;
+      if (stage === "clue") {
+        state.finalState.timerEnd = Date.now() + 30000;
+        broadcastState("thinkStart");
+        startFjCountdownLoop();
+      } else {
+        state.finalState.timerEnd = 0;
+        stopThinkingMusic();
+        broadcastState("thinkStop");
+      }
+    }
+
+    function judgeFinalTeam(idx, isCorrect) {
+      const prev = state.finalState.judged[idx];
+      const wager = Number(state.finalState.wagers[idx]) || 0;
+      // Undo previous judgment if host clicked twice
+      if (prev === "correct") state.teams[idx].score -= wager;
+      if (prev === "wrong") state.teams[idx].score += wager;
+
+      state.finalState.judged[idx] = isCorrect ? "correct" : "wrong";
+      if (isCorrect) {
+        state.teams[idx].score += wager;
+        broadcastState("correct");
+      } else {
+        state.teams[idx].score -= wager;
+        broadcastState("wrong");
+      }
+    }
+
+    function startFjCountdownLoop() {
+      clearInterval(fjInterval);
+      fjInterval = setInterval(() => {
+        const bar = document.getElementById("fj-timer-bar");
+        const lbl = document.getElementById("fj-timer-label");
+        if (!state.finalState || state.finalState.stage !== "clue" || !state.finalState.timerEnd) {
+          clearInterval(fjInterval);
+          return;
+        }
+        const rem = Math.max(0, state.finalState.timerEnd - Date.now());
+        const pct = (rem / 30000) * 100;
+        if (bar) bar.style.width = pct + "%";
+        if (lbl) lbl.textContent = Math.ceil(rem / 1000) + "s";
+        if (rem <= 0) {
+          clearInterval(fjInterval);
+          stopThinkingMusic();
+          playLocalSound("timesUp");
+        }
+      }, 200);
+    }
+
+    /* ================= CSV UPLOAD & TEMPLATE ================= */
+    function triggerCsvUpload() {
+      document.getElementById("csv-file-input").value = "";
+      document.getElementById("csv-file-input").click();
+    }
+
+    function parseCsvText(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (text[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ",") { row.push(field); field = ""; }
+          else if (ch === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+          else if (ch !== "\r") field += ch;
+        }
+      }
+      if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
+      return rows.filter(r => r.some(c => c.trim() !== ""));
+    }
+
+    function handleCsvFile(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = parseCsvText(reader.result);
+          if (parsed.length < 2) throw new Error("CSV has no data rows.");
+          const headers = parsed[0].map(h => h.trim().toLowerCase());
+          const idx = (name) => headers.indexOf(name);
+          const iRound = idx("round"), iCat = idx("category"), iVal = idx("value"),
+                iClue = idx("clue"), iAns = idx("answer"), iDD = idx("dailydouble"), iImg = idx("image");
+          if (iRound < 0 || iCat < 0 || iClue < 0 || iAns < 0) {
+            throw new Error("CSV must include Round, Category, Value, Clue, Answer columns.");
+          }
+          const r1Map = {}, r2Map = {}, r1Order = [], r2Order = [];
+          let finalQ = { category: "Final Jeopardy", clue: "Add a Final row to your CSV.", answer: "Answer", image: "" };
+          for (let i = 1; i < parsed.length; i++) {
+            const cols = parsed[i];
+            const rnd = (cols[iRound] || "").trim();
+            const cat = (cols[iCat] || "").trim();
+            const val = parseInt((cols[iVal] || "0").trim(), 10) || 0;
+            const clue = (cols[iClue] || "").trim();
+            const ans = (cols[iAns] || "").trim();
+            const dd = iDD >= 0 && (cols[iDD] || "").trim().toUpperCase() === "TRUE";
+            const img = iImg >= 0 ? (cols[iImg] || "").trim() : "";
+            const obj = { value: val, clue, answer: ans, dd, image: img };
+            if (rnd === "1") {
+              if (!r1Map[cat]) { r1Map[cat] = []; r1Order.push(cat); }
+              r1Map[cat].push(obj);
+            } else if (rnd === "2") {
+              if (!r2Map[cat]) { r2Map[cat] = []; r2Order.push(cat); }
+              r2Map[cat].push(obj);
+            } else if (rnd.toLowerCase() === "final") {
+              finalQ = { category: cat, clue, answer: ans, image: img };
+            }
+          }
+          const customId = "custom-" + Date.now();
+          const cleanName = file.name.replace(/\.csv$/i, "");
+          const newGame = {
+            id: customId,
+            title: "Custom: " + cleanName,
+            subtitle: "Uploaded CSV",
+            rounds: {
+              "1": r1Order.map(c => ({ name: c, clues: r1Map[c].sort((a,b) => a.value - b.value) })),
+              "2": r2Order.map(c => ({ name: c, clues: r2Map[c].sort((a,b) => a.value - b.value) }))
+            },
+            final: finalQ
+          };
+          allGames.push(newGame);
+          populateGameDropdowns();
+          state.customGame = newGame;
+          selectGame(customId);
+          state.customGame = newGame;
+          broadcastState("boardFill");
+        } catch (err) {
+          alert("Could not load CSV: " + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadBlankTemplate() {
+      const lines = ["Round,Category,Value,Clue,Answer,DailyDouble,Image"];
+      for (let c = 1; c <= 6; c++) {
+        [200, 400, 600, 800, 1000].forEach(v => {
+          lines.push(`1,Category ${c},${v},"Write Round 1 clue here.","What is the answer?",${c===1 && v===1000 ? "TRUE" : "FALSE"},`);
+        });
+      }
+      for (let c = 1; c <= 6; c++) {
+        [400, 800, 1200, 1600, 2000].forEach(v => {
+          lines.push(`2,Double Category ${c},${v},"Write Double Jeopardy clue here.","What is the answer?",${(c===2 || c===5) && v===1600 ? "TRUE" : "FALSE"},`);
+        });
+      }
+      lines.push(`Final,Final Category,0,"Write Final Jeopardy clue here.","What is the final answer?",FALSE,`);
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "jeopardy_blank_template.csv";
+      a.click();
+    }
+
+    function handleMp3File(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      customAudioUrl = URL.createObjectURL(file);
+      showToast("Custom MP3 loaded: " + file.name);
+    }
+
+    /* ================= RENDERING ================= */
+    function renderAll() {
+      if (currentMode === "board") {
+        renderBoardInto(document.getElementById("view-board"));
+      } else if (currentMode === "host") {
+        renderHostInto(document.getElementById("view-host"));
+      } else if (currentMode === "split") {
+        renderBoardInto(document.getElementById("split-board-mount"));
+        renderHostInto(document.getElementById("split-host-mount"));
+      } else if (currentMode === "buzzer") {
+        renderBuzzerView();
+      } else {
+        document.querySelectorAll("#hub-grid-pills .pill-btn").forEach(btn => {
+          btn.classList.toggle("active", btn.dataset.grid === state.gridSize);
+        });
+        const sel = document.getElementById("hub-game-select");
+        if (sel) sel.value = state.gameId;
+      }
+    }
+
+    function renderBoardInto(container) {
+      if (!container) return;
+      const game = getActiveGame();
+      const roundLabel = state.round === "2" ? "DOUBLE JEOPARDY!" : (state.round === "Final" ? "FINAL JEOPARDY!" : "JEOPARDY!");
+      let centerHtml = "";
+
+      if (state.round === "Final") {
+        const fs = state.finalState;
+        const fq = game.final || { category: "Final Jeopardy", clue: "", answer: "", image: "" };
+        if (fs.stage === "winner") {
+          const sorted = state.teams.map((t, i) => ({ name: t.name, score: t.score, i })).sort((a, b) => b.score - a.score);
+          centerHtml = `
+            <div class="board-overlay">
+              <div class="dd-splash-title">FINAL STANDINGS</div>
+              <div style="width:min(620px,90%);margin-top:12px;">
+                ${sorted.map((t, rank) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(2,6,23,0.78);border:2px solid ${rank===0 ? "var(--j-gold)" : "rgba(255,255,255,0.25)"};border-radius:12px;padding:14px 22px;margin-bottom:10px;font-size:1.35rem;font-weight:800;">
+                    <span>#${rank+1} ${escapeHtml(t.name)}</span>
+                    <span style="color:var(--j-gold);font-family:var(--font-display);font-size:1.8rem;">${formatMoney(t.score)}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>`;
+        } else {
+          const remMs = fs.stage === "clue" && fs.timerEnd ? Math.max(0, fs.timerEnd - Date.now()) : 30000;
+          const pct = Math.min(100, Math.max(0, (remMs / 30000) * 100));
+          centerHtml = `
+            <div class="board-overlay">
+              <div class="overlay-header">
+                <span>FINAL JEOPARDY!</span>
+                <span>${escapeHtml(fq.category)}</span>
+              </div>
+              ${fs.stage === "category" ? `
+                <div class="dd-splash-title" style="font-size:clamp(2.4rem,6vw,5rem);">${escapeHtml(fq.category)}</div>
+                <div class="dd-splash-sub">Place your wagers now!</div>
+              ` : `
+                ${fq.image ? `<img class="clue-image-box" src="${escapeHtml(fq.image)}" onclick="openLightbox('${escapeHtml(fq.image)}')" alt="Final clue visual" />` : ""}
+                <div class="clue-text-big">${escapeHtml(fq.clue)}</div>
+                ${fs.stage === "clue" ? `
+                  <div class="fj-timer-wrap"><div id="fj-timer-bar" class="fj-timer-bar" style="width:${pct}%"></div></div>
+                  <div id="fj-timer-label" class="fj-timer-label">${Math.ceil(remMs / 1000)}s</div>
+                ` : ""}
+                ${fs.stage === "answer" ? `<div class="answer-banner">${escapeHtml(fq.answer)}</div>` : ""}
+              `}
+            </div>`;
+        }
+      } else {
+        const grid = getVisibleGrid(state.round);
+        let cellsHtml = "";
+        grid.cats.forEach(cat => {
+          cellsHtml += `<div class="cat-cell">${escapeHtml(cat.name)}</div>`;
+        });
+        for (let r = 0; r < grid.rows; r++) {
+          for (let c = 0; c < grid.cols; c++) {
+            const cl = grid.cats[c].clues[r];
+            const key = state.round + "-" + c + "-" + r;
+            const isUsed = !!state.used[key];
+            cellsHtml += `<div class="clue-cell ${isUsed ? "used" : ""}" onclick="${isUsed ? "" : `openClue(${c},${r})`}">${isUsed ? "" : "$" + cl.value}</div>`;
+          }
+        }
+        centerHtml = `
+          <div class="board-grid-wrap">
+            <div class="jeopardy-grid" style="grid-template-columns:repeat(${grid.cols},1fr);grid-template-rows:1.05fr repeat(${grid.rows},1fr);">
+              ${cellsHtml}
+            </div>
+          </div>`;
+
+        if (state.activeClue) {
+          const info = getCurrentClueObject();
+          if (info) {
+            if (state.activeClue.isDD && state.activeClue.ddStage === "splash") {
+              centerHtml += `
+                <div class="board-overlay">
+                  <div class="dd-splash-title">DAILY DOUBLE!</div>
+                  <div class="dd-splash-sub">${escapeHtml(info.category)}</div>
+                </div>`;
+            } else {
+              centerHtml += `
+                <div class="board-overlay">
+                  <div class="overlay-header">
+                    <span>${escapeHtml(info.category)}</span>
+                    <span>${info.isDD ? "DAILY DOUBLE | WAGER " : ""}${formatMoney(info.value)}</span>
+                  </div>
+                  ${info.image ? `<img class="clue-image-box" src="${escapeHtml(info.image)}" onclick="openLightbox('${escapeHtml(info.image)}')" alt="Clue visual" />` : ""}
+                  <div class="clue-text-big">${escapeHtml(info.clue)}</div>
+                  ${state.activeClue.answerShown ? `<div class="answer-banner">${escapeHtml(info.answer)}</div>` : ""}
+                  ${state.buzzWinner ? `<div class="buzz-alert">BUZZED IN: ${escapeHtml(state.buzzWinner.teamName)}</div>` : ""}
+                </div>`;
+            }
+          }
+        }
+      }
+
+      const scoreboardHtml = `
+        <div class="scoreboard">
+          ${state.teams.map((t, i) => `
+            <div class="team-podium ${state.buzzWinner && state.buzzWinner.teamIndex === i ? "buzzed" : ""}">
+              <div class="team-name-display">${escapeHtml(t.name)}</div>
+              <div class="team-score-display ${t.score < 0 ? "negative" : ""}">${formatMoney(t.score)}</div>
+            </div>
+          `).join("")}
+        </div>`;
+
+      container.innerHTML = `
+        <div class="board-shell">
+          <div class="board-topbar">
+            <div class="board-brand">${roundLabel}</div>
+            <div class="board-meta">
+              <span class="room-badge">ROOM: ${escapeHtml(roomCode)}</span>
+              <button class="btn btn-dark btn-sm" onclick="toggleSound()">${soundEnabled ? "Sound: ON" : "Sound: OFF"}</button>
+              <button class="btn btn-dark btn-sm" onclick="toggleFullscreen()">Fullscreen</button>
+              <button class="btn btn-dark btn-sm" onclick="goHome()">Hub</button>
+            </div>
+          </div>
+          ${centerHtml}
+          ${scoreboardHtml}
+        </div>`;
+
+      if (state.round === "Final" && state.finalState.stage === "clue") {
+        startFjCountdownLoop();
+      }
+    }
+
+    function renderHostInto(container) {
+      if (!container) return;
+      const game = getActiveGame();
+      let bodyHtml = "";
+
+      if (hostTab === "board") {
+        if (state.round === "Final") {
+          const fs = state.finalState;
+          const fq = game.final || { category: "Final Jeopardy", clue: "", answer: "" };
+          bodyHtml = `
+            <div class="cue-card">
+              <div class="cue-card-meta"><span>FINAL JEOPARDY</span><span>${escapeHtml(fq.category)}</span></div>
+              <div class="cue-card-clue">${escapeHtml(fq.clue)}</div>
+              <div class="cue-card-answer"><span>CORRECT RESPONSE</span>${escapeHtml(fq.answer)}</div>
+            </div>
+            <div class="host-section">
+              <div class="host-section-title">1. Enter Team Wagers</div>
+              ${state.teams.map((t, i) => `
+                <div class="score-control-row">
+                  <div class="score-control-info">
+                    <div class="score-control-name">${escapeHtml(t.name)}</div>
+                    <div class="score-control-val">Score: ${formatMoney(t.score)}</div>
+                  </div>
+                  <input type="number" class="text-input" style="width:110px;" value="${fs.wagers[i]}" onchange="updateFinalWager(${i}, this.value)" />
+                </div>
+              `).join("")}
+            </div>
+            <div class="host-section">
+              <div class="host-section-title">2. Control Board & Music</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn ${fs.stage==='category' ? 'btn-gold' : 'btn-dark'} btn-sm" onclick="setFinalStage('category')">Show Category</button>
+                <button class="btn ${fs.stage==='clue' ? 'btn-gold' : 'btn-blue'} btn-sm" onclick="setFinalStage('clue')">Reveal Clue + 30s</button>
+                <button class="btn ${fs.stage==='answer' ? 'btn-gold' : 'btn-emerald'} btn-sm" onclick="setFinalStage('answer')">Reveal Answer</button>
+                <button class="btn ${fs.stage==='winner' ? 'btn-gold' : 'btn-purple'} btn-sm" onclick="setFinalStage('winner')">Show Winner</button>
+              </div>
+            </div>
+            <div class="host-section">
+              <div class="host-section-title">3. Score Final Wagers</div>
+              ${state.teams.map((t, i) => `
+                <div class="score-control-row">
+                  <div class="score-control-info">
+                    <div class="score-control-name">${escapeHtml(t.name)} (${formatMoney(fs.wagers[i])})</div>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn ${fs.judged[i]==="correct" ? 'btn-emerald' : 'btn-dark'} btn-sm" onclick="judgeFinalTeam(${i}, true)">Correct</button>
+                    <button class="btn ${fs.judged[i]==="wrong" ? 'btn-red' : 'btn-dark'} btn-sm" onclick="judgeFinalTeam(${i}, false)">Wrong</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>`;
+        } else if (state.activeClue) {
+          const info = getCurrentClueObject();
+          if (state.activeClue.isDD && state.activeClue.ddStage === "splash") {
+            const maxWager = Math.max(1000, state.round === "2" ? 2000 : 1000, ...state.teams.map(t => t.score));
+            bodyHtml = `
+              <div class="cue-card" style="border-color:var(--j-gold);">
+                <div class="cue-card-meta"><span>DAILY DOUBLE SETUP</span><span>${escapeHtml(info.category)}</span></div>
+                <div style="margin-bottom:10px;">
+                  <label class="field-label">Wagering Team</label>
+                  <select id="dd-team-select" class="select-input">
+                    ${state.teams.map((t, i) => `<option value="${i}" ${state.activeClue.ddTeam===i ? "selected" : ""}>${escapeHtml(t.name)} (${formatMoney(t.score)})</option>`).join("")}
+                  </select>
+                </div>
+                <div style="margin-bottom:12px;">
+                  <label class="field-label">Wager Amount (Max suggested: ${formatMoney(maxWager)})</label>
+                  <input id="dd-wager-input" type="number" class="text-input" value="${state.activeClue.ddWager}" min="0" step="100" />
+                </div>
+                <button class="btn btn-gold" style="width:100%;" onclick="startDailyDoubleClue()">Lock Wager & Reveal Clue</button>
+                <button class="btn btn-dark btn-sm" style="width:100%;margin-top:8px;" onclick="closeClue(false)">Cancel</button>
+              </div>`;
+          } else {
+            bodyHtml = `
+              <div class="cue-card">
+                <div class="cue-card-meta">
+                  <span>${escapeHtml(info.category)}</span>
+                  <span>${info.isDD ? "DD WAGER: " : ""}${formatMoney(info.value)}</span>
+                </div>
+                <div class="cue-card-clue">${escapeHtml(info.clue)}</div>
+                <div class="cue-card-answer"><span>CORRECT ANSWER</span>${escapeHtml(info.answer)}</div>
+              </div>
+
+              ${state.buzzersEnabled ? `
+                <div class="host-section">
+                  <div class="host-section-title">Student Buzzers</div>
+                  ${state.buzzWinner ? `<div style="background:#14532d;border:1px solid #22c55e;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:800;font-size:0.86rem;">First Buzz: ${escapeHtml(state.buzzWinner.teamName)}</div>` : ""}
+                  <div style="display:flex;gap:8px;">
+                    <button class="btn ${state.buzzersOpen ? 'btn-emerald' : 'btn-blue'} btn-sm" style="flex:1;" onclick="toggleBuzzersOpen(true)">Open Buzzers</button>
+                    <button class="btn btn-dark btn-sm" style="flex:1;" onclick="toggleBuzzersOpen(false)">Lock / Clear</button>
+                  </div>
+                </div>` : ""}
+
+              <div class="host-section">
+                <div class="host-section-title">Award / Deduct (${state.deductWrong || info.isDD ? "Deductions ON" : "Deductions OFF"})</div>
+                ${state.teams.map((t, i) => `
+                  <div class="score-control-row" style="${state.buzzWinner && state.buzzWinner.teamIndex===i ? 'border:2px solid #22c55e;' : ''}">
+                    <div class="score-control-info">
+                      <div class="score-control-name">${escapeHtml(t.name)}</div>
+                      <div class="score-control-val">${formatMoney(t.score)}</div>
+                    </div>
+                    <div style="display:flex;gap:6px;">
+                      <button class="btn btn-emerald btn-sm" onclick="scoreTeamForClue(${i}, true)">+${info.value}</button>
+                      <button class="btn btn-red btn-sm" onclick="scoreTeamForClue(${i}, false)">${state.deductWrong || info.isDD ? "-" + info.value : "Wrong"}</button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <button class="btn btn-gold btn-sm" onclick="revealAnswerOnBoard()">Show Answer</button>
+                <button class="btn btn-dark btn-sm" onclick="broadcastState('timesUp')">Time's Up Beep</button>
+                <button class="btn btn-blue btn-sm" onclick="closeClue(true)">Done (Mark Used)</button>
+                <button class="btn btn-dark btn-sm" onclick="closeClue(false)">Back (Keep Open)</button>
+              </div>`;
+          }
+        } else {
+          const grid = getVisibleGrid(state.round);
+          let miniHtml = "";
+          grid.cats.forEach(cat => { miniHtml += `<div class="host-mini-cat">${escapeHtml(cat.name)}</div>`; });
+          for (let r = 0; r < grid.rows; r++) {
+            for (let c = 0; c < grid.cols; c++) {
+              const cl = grid.cats[c].clues[r];
+              const key = state.round + "-" + c + "-" + r;
+              const isUsed = !!state.used[key];
+              miniHtml += `<button class="host-mini-cell ${isUsed ? "used" : ""} ${cl.dd ? "is-dd" : ""}" onclick="openClue(${c},${r})" ${isUsed ? "disabled" : ""}>$${cl.value}</button>`;
+            }
+          }
+          bodyHtml = `
+            <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:8px;display:flex;justify-content:space-between;">
+              <span>Tap any clue to open (DD = Daily Double)</span>
+              <span>Grid: ${state.gridSize}</span>
+            </div>
+            <div class="host-mini-grid" style="grid-template-columns:repeat(${grid.cols},1fr);">
+              ${miniHtml}
+            </div>
+            <div class="host-section" style="margin-top:10px;">
+              <div class="host-section-title">Live Scores</div>
+              ${state.teams.map(t => `
+                <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:0.88rem;font-weight:700;">
+                  <span>${escapeHtml(t.name)}</span>
+                  <span style="color:var(--j-gold);">${formatMoney(t.score)}</span>
+                </div>
+              `).join("")}
+            </div>`;
+        }
+      } else if (hostTab === "teams") {
+        bodyHtml = `
+          <div class="host-section">
+            <div class="host-section-title">Edit Team Names & Scores</div>
+            ${state.teams.map((t, i) => `
+              <div style="background:#1e293b;border-radius:8px;padding:10px;margin-bottom:10px;">
+                <input class="text-input" style="margin-bottom:8px;font-weight:700;" value="${escapeHtml(t.name)}" onchange="updateTeamName(${i}, this.value)" />
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button class="btn btn-red btn-sm" onclick="adjustScore(${i}, -200)">-200</button>
+                  <input type="number" class="text-input" style="text-align:center;font-weight:800;color:var(--j-gold);" value="${t.score}" onchange="setTeamScore(${i}, this.value)" />
+                  <button class="btn btn-emerald btn-sm" onclick="adjustScore(${i}, 200)">+200</button>
+                </div>
+              </div>
+            `).join("")}
+            <button class="btn btn-dark btn-sm" style="width:100%;" onclick="resetScores()">Reset All Scores to $0</button>
+          </div>`;
+      } else if (hostTab === "games") {
+        bodyHtml = `
+          <div class="host-section">
+            <div class="host-section-title">Built-In & Loaded Games</div>
+            ${allGames.map(g => `
+              <button class="btn ${state.gameId===g.id ? 'btn-gold' : 'btn-dark'}" style="width:100%;justify-content:space-between;margin-bottom:8px;text-align:left;" onclick="selectGame('${escapeHtml(g.id)}')">
+                <span>${escapeHtml(g.title)}</span>
+                <span style="font-size:0.74rem;opacity:0.8;">${state.gameId===g.id ? "ACTIVE" : "LOAD"}</span>
+              </button>
+            `).join("")}
+          </div>
+          <div class="host-section">
+            <div class="host-section-title">Custom CSV Tools</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <button class="btn btn-blue btn-sm" onclick="triggerCsvUpload()">Upload CSV File</button>
+              <button class="btn btn-dark btn-sm" onclick="downloadBlankTemplate()">Download Blank CSV Template</button>
+              <button class="btn btn-red btn-sm" onclick="resetCurrentBoard()">Reset Current Board Clues</button>
+            </div>
+          </div>`;
+      } else if (hostTab === "settings") {
+        bodyHtml = `
+          <div class="host-section">
+            <div class="host-section-title">Board Grid Size</div>
+            <div class="pill-row">
+              ${Object.keys(GRID_OPTIONS).map(sz => `
+                <button class="pill-btn ${state.gridSize===sz ? 'active' : ''}" onclick="setGridSize('${sz}')">${sz}</button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="host-section">
+            <div class="host-section-title">Gameplay Rules</div>
+            <div class="toggle-row">
+              <span>Deduct for Wrong Answers</span>
+              <label class="switch">
+                <input type="checkbox" ${state.deductWrong ? "checked" : ""} onchange="state.deductWrong=this.checked;broadcastState();" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <span>Enable Student Device Buzzers</span>
+              <label class="switch">
+                <input type="checkbox" ${state.buzzersEnabled ? "checked" : ""} onchange="state.buzzersEnabled=this.checked;if(!this.checked){state.buzzersOpen=false;state.buzzWinner=null;clearBuzzNode();}broadcastState();" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="toggle-row">
+              <span>Sound Effects & Music</span>
+              <label class="switch">
+                <input type="checkbox" ${soundEnabled ? "checked" : ""} onchange="soundEnabled=this.checked;if(!soundEnabled)stopThinkingMusic();renderAll();" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+          <div class="host-section">
+            <div class="host-section-title">Thinking Music & Custom MP3</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+              <button class="btn btn-blue btn-sm" onclick="broadcastState('thinkStart')">Play 30s Theme</button>
+              <button class="btn btn-dark btn-sm" onclick="broadcastState('thinkStop')">Stop Music</button>
+            </div>
+            <button class="btn btn-dark btn-sm" style="width:100%;" onclick="document.getElementById('mp3-file-input').click()">Load Local MP3 File</button>
+          </div>
+          <div class="host-section">
+            <div class="host-section-title">Room & Cloud Sync</div>
+            <div style="font-size:0.82rem;color:#cbd5e1;margin-bottom:8px;">
+              Room: <strong style="color:var(--j-gold);">${escapeHtml(roomCode)}</strong> | Status: <strong>${cloudConnected ? "Firebase Cloud" : "Local Offline"}</strong>
+            </div>
+            <button class="btn btn-dark btn-sm" style="width:100%;" onclick="openFirebaseModal()">Cloud Sync Setup</button>
+          </div>`;
+      }
+
+      container.innerHTML = `
+        <div class="host-shell">
+          <div class="host-header">
+            <div>
+              <strong style="color:var(--j-gold);font-family:var(--font-display);font-size:1.2rem;letter-spacing:1.5px;">JEOPARDY! HOST</strong>
+              <span style="margin-left:6px;font-size:0.72rem;background:#1e293b;padding:2px 6px;border-radius:4px;color:#cbd5e1;">${escapeHtml(roomCode)}</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span style="font-size:0.7rem;color:${cloudConnected ? '#4ade80' : '#fbbf24'};font-weight:700;">${cloudConnected ? "CLOUD" : "LOCAL"}</span>
+              ${currentMode === "host" ? `<button class="btn btn-dark btn-sm" onclick="goHome()">Hub</button>` : ""}
+            </div>
+          </div>
+          <div class="host-round-bar">
+            <button class="btn ${state.round==='1' ? 'btn-gold' : 'btn-dark'} btn-sm" onclick="switchRound('1')">Round 1</button>
+            <button class="btn ${state.round==='2' ? 'btn-gold' : 'btn-dark'} btn-sm" onclick="switchRound('2')">Double</button>
+            <button class="btn ${state.round==='Final' ? 'btn-gold' : 'btn-dark'} btn-sm" onclick="switchRound('Final')">Final</button>
+          </div>
+          <div class="host-tabs">
+            <button class="host-tab-btn ${hostTab==='board' ? 'active' : ''}" onclick="hostTab='board';renderAll();">Board</button>
+            <button class="host-tab-btn ${hostTab==='teams' ? 'active' : ''}" onclick="hostTab='teams';renderAll();">Teams</button>
+            <button class="host-tab-btn ${hostTab==='games' ? 'active' : ''}" onclick="hostTab='games';renderAll();">Games</button>
+            <button class="host-tab-btn ${hostTab==='settings' ? 'active' : ''}" onclick="hostTab='settings';renderAll();">Settings</button>
+          </div>
+          <div class="host-body">${bodyHtml}</div>
+        </div>`;
+    }
+
+    function renderBuzzerView() {
+      document.getElementById("buzzer-room-label").textContent = roomCode;
+      const sel = document.getElementById("buzzer-team-select");
+      const currentVal = sel.value || "0";
+      sel.innerHTML = state.teams.map((t, i) => `<option value="${i}">${escapeHtml(t.name)} (${formatMoney(t.score)})</option>`).join("");
+      sel.value = currentVal;
+
+      const btn = document.getElementById("big-buzz-btn");
+      const msg = document.getElementById("buzzer-status-text");
+      const myTeam = parseInt(sel.value, 10) || 0;
+
+      btn.classList.remove("won");
+      if (!state.buzzersEnabled) {
+        btn.disabled = true;
+        btn.textContent = "OFF";
+        msg.textContent = "Device buzzers are turned off. Raise your hand!";
+      } else if (state.buzzWinner) {
+        btn.disabled = true;
+        if (state.buzzWinner.teamIndex === myTeam) {
+          btn.classList.add("won");
+          btn.textContent = "YOU'RE IN!";
+          msg.textContent = "Your team buzzed in first!";
+        } else {
+          btn.textContent = "LOCKED";
+          msg.textContent = state.buzzWinner.teamName + " buzzed in first.";
+        }
+      } else if (state.buzzersOpen) {
+        btn.disabled = false;
+        btn.textContent = "BUZZ!";
+        msg.textContent = "Buzzers are OPEN! Tap now to answer!";
+      } else {
+        btn.disabled = true;
+        btn.textContent = "WAIT";
+        msg.textContent = "Waiting for host to open buzzers...";
+      }
+    }
+
+    /* ================= TEAM & BOARD HELPERS ================= */
+    function updateTeamName(i, val) {
+      state.teams[i].name = val.trim() || ("Team " + (i + 1));
+      broadcastState();
+    }
+    function setTeamScore(i, val) {
+      state.teams[i].score = parseInt(val, 10) || 0;
+      broadcastState();
+    }
+    function adjustScore(i, delta) {
+      state.teams[i].score += delta;
+      broadcastState();
+    }
+    function resetScores() {
+      state.teams.forEach(t => t.score = 0);
+      broadcastState();
+    }
+    function resetCurrentBoard() {
+      state.used = {};
+      state.activeClue = null;
+      state.buzzersOpen = false;
+      state.buzzWinner = null;
+      clearBuzzNode();
+      broadcastState("boardFill");
+      showToast("Board reset!");
+    }
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      if (!soundEnabled) stopThinkingMusic();
+      renderAll();
+    }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    function openLightbox(src) {
+      document.getElementById("lightbox-img").src = src;
+      document.getElementById("image-lightbox").classList.remove("hidden");
+    }
+
+    /* ================= NAVIGATION & MODALS ================= */
+    function rollRoomCode() {
+      roomCode = randomRoomCode();
+      document.getElementById("hub-room-input").value = roomCode;
+      initSyncForRoom(roomCode);
+    }
+
+    function launchMode(mode) {
+      const enteredCode = document.getElementById("hub-room-input").value.trim().toUpperCase();
+      if (enteredCode) roomCode = enteredCode;
+      initSyncForRoom(roomCode);
+      currentMode = mode;
+      ["view-hub", "view-board", "view-host", "view-split", "view-buzzer"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById("view-" + mode).classList.remove("hidden");
+      renderAll();
+    }
+
+    function goHome() {
+      stopThinkingMusic();
+      currentMode = "hub";
+      ["view-hub", "view-board", "view-host", "view-split", "view-buzzer"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+      });
+      document.getElementById("view-hub").classList.remove("hidden");
+      renderAll();
+    }
+
+    function promptHostLaunch() {
+      document.getElementById("pin-input").value = "";
+      document.getElementById("pin-error").textContent = "";
+      document.getElementById("pin-modal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("pin-input").focus(), 60);
+    }
+    function closePinModal() {
+      document.getElementById("pin-modal").classList.add("hidden");
+    }
+    function submitPin() {
+      const val = document.getElementById("pin-input").value.trim();
+      if (val === String(APP_CONFIG.hostPin)) {
+        closePinModal();
+        launchMode("host");
+      } else {
+        document.getElementById("pin-error").textContent = "Incorrect passcode. Try again.";
+      }
+    }
+
+    function openFirebaseModal() {
+      const saved = getSavedFirebaseConfig();
+      document.getElementById("firebase-json-input").value = saved ? JSON.stringify(saved, null, 2) : "";
+      document.getElementById("firebase-modal-msg").textContent = "";
+      document.getElementById("firebase-modal").classList.remove("hidden");
+    }
+    function closeFirebaseModal() {
+      document.getElementById("firebase-modal").classList.add("hidden");
+    }
+    function saveFirebaseConfig() {
+      const raw = document.getElementById("firebase-json-input").value.trim();
+      const msg = document.getElementById("firebase-modal-msg");
+      if (!raw) {
+        clearFirebaseConfig();
+        return;
+      }
+      try {
+        // Also tolerate JS object notation copied straight from Firebase console
+        let cleaned = raw
+          .replace(/\/\/.*$/gm, "")
+          .replace(/const\s+firebaseConfig\s*=\s*/i, "")
+          .replace(/;\s*$/, "")
+          .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/'/g, '"')
+          .replace(/,\s*}/g, "}");
+        const parsed = JSON.parse(cleaned);
+        if (!parsed.databaseURL) {
+          msg.style.color = "#f87171";
+          msg.textContent = "Missing databaseURL field. Make sure you created a Realtime Database.";
+          return;
+        }
+        localStorage.setItem("jeopardy_firebase_config", JSON.stringify(parsed));
+        msg.style.color = "#86efac";
+        msg.textContent = "Saved! Reloading connection...";
+        setTimeout(() => location.reload(), 650);
+      } catch (e) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Invalid config format. Paste the firebaseConfig { ... } object from Firebase.";
+      }
+    }
+    function clearFirebaseConfig() {
+      localStorage.removeItem("jeopardy_firebase_config");
+      showToast("Switched to Local Offline Mode");
+      setTimeout(() => location.reload(), 450);
+    }
+
+    function populateGameDropdowns() {
+      const sel = document.getElementById("hub-game-select");
+      if (!sel) return;
+      sel.innerHTML = allGames.map(g => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.title)}</option>`).join("");
+      sel.value = state.gameId;
+    }
+
+    /* ================= BOOT ================= */
+    (function boot() {
+      populateGameDropdowns();
+      const params = new URLSearchParams(window.location.search);
+      const urlRoom = params.get("room");
+      const urlMode = params.get("mode");
+      if (urlRoom) roomCode = urlRoom.toUpperCase().slice(0, 4);
+      document.getElementById("hub-room-input").value = roomCode;
+      document.getElementById("hub-room-input").addEventListener("input", (e) => {
+        e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+      });
+      initSyncForRoom(roomCode);
+      if (urlMode && ["board", "split", "buzzer"].includes(urlMode)) {
+        launchMode(urlMode);
+      } else if (urlMode === "host") {
+        promptHostLaunch();
+      }
+    })();
+  </script>
+</body>
+</html>
